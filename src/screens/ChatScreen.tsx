@@ -24,6 +24,8 @@ import {
   ImageLibraryOptions,
 } from 'react-native-image-picker';
 import Icon from 'react-native-vector-icons/Ionicons';
+import { isSameDay, formatDateSeparator } from '@utils/date';
+import DateSeparator from '@components/DateSeparator';
 import ChatMessage from '@components/ChatMessage';
 import { MessageType, UserData, MessageStatus } from '@types/data';
 
@@ -179,10 +181,36 @@ const ChatScreen: React.FC = () => {
 
   // --- RENDER ITEM ---
   const renderItem = useCallback(
-    ({ item }: { item: MessageType }) => (
-      <ChatMessage item={item} currentUserId={user!.uid} />
-    ),
-    [user], // Hanya re-render jika 'user' berubah
+    ({ item, index }: { item: MessageType }) => {
+      let showDateSeparator = false;
+
+      // Ambil pesan berikutnya (yang lebih tua, karena kita 'inverted')
+      const nextMessage = messages[index + 1];
+
+      if (!nextMessage) {
+        // Ini adalah pesan paling awal (paling atas di chat)
+        // Selalu tampilkan tanggal untuk pesan pertama
+        showDateSeparator = true;
+      } else {
+        // Bandingkan tanggal item saat ini dengan item berikutnya
+        const currentDate = item.createdAt;
+        const nextDate = nextMessage.createdAt;
+        if (!isSameDay(currentDate, nextDate)) {
+          showDateSeparator = true;
+        }
+      }
+
+      return (
+        // Gunakan Fragment untuk mengelompokkan separator dan pesan
+        <React.Fragment>
+          {showDateSeparator && (
+            <DateSeparator text={formatDateSeparator(item.createdAt)} />
+          )}
+          <ChatMessage item={item} currentUserId={user!.uid} />
+        </React.Fragment>
+      );
+    },
+    [user, messages], // <-- 'messages' harus ada di dependency array
   );
 
   return (
