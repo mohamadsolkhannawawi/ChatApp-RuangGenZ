@@ -1,9 +1,9 @@
 import React from 'react';
 import { View, Text, StyleSheet, Image } from 'react-native';
-import { MessageType } from '@types/data';
+import { ClientMessageType } from '@types/data';
 import Icon from 'react-native-vector-icons/Ionicons';
 type Props = {
-  item: MessageType;
+  item: ClientMessageType;
   currentUserId: string;
 };
 
@@ -53,16 +53,20 @@ const ChatMessage: React.FC<Props> = React.memo(({ item, currentUserId }) => {
 
       {/* Tampilkan status hanya untuk pesan kita sendiri */}
       <View style={styles.statusContainer}>
-        {/* TAMBAHKAN TAMPILAN WAKTU DI SINI */}
         <Text style={styles.timeText}>{timeString}</Text>
 
         {isMyMessage && (
           <View style={styles.statusIcons}>
+            {/* --- LOGIKA STATUS BARU --- */}
             {item.status === 'pending' && (
               <Icon name="time-outline" size={14} color="#999" />
             )}
             {item.status === 'sent' && (
               <Icon name="checkmark-outline" size={16} color="#34B7F1" />
+            )}
+            {item.status === 'read' && (
+              // Tampilkan centang dua (biru)
+              <Icon name="checkmark-done-outline" size={16} color="#34B7F1" />
             )}
           </View>
         )}

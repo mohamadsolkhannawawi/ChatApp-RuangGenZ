@@ -26,9 +26,14 @@ import {
 } from 'react-native-image-picker';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { isSameDay, formatDateSeparator } from '@utils/date';
+import {
+  ClientMessageType,
+  FirestoreMessageType,
+  UserData,
+  MessageStatus,
+} from '@types/data';
 import DateSeparator from '@components/DateSeparator';
 import ChatMessage from '@components/ChatMessage';
-import { MessageType, UserData, MessageStatus } from '@types/data';
 
 const messagesCollection = firestore().collection('messages');
 
@@ -40,7 +45,7 @@ const MAX_BASE64_SIZE = 900000;
 const ChatScreen: React.FC = () => {
   const { user } = useAuth();
   const [message, setMessage] = useState<string>('');
-  const [messages, setMessages] = useState<MessageType[]>([]);
+  const [messages, setMessages] = useState<ClientMessageType[]>([]);
   // 'uploading' sekarang berarti 'memproses gambar'
   const [uploading, setUploading] = useState(false);
   const [pendingImage, setPendingImage] = useState<string | null>(null);
@@ -49,17 +54,64 @@ const ChatScreen: React.FC = () => {
     auth().signOut();
   };
 
+  // --- FUNGSI: Mark as Read ---
+  const markMessagesAsRead = useCallback(
+    async (idsToMark: string[], currentUid: string) => {
+      // Hanya jalankan jika ada yang perlu di-update
+      if (idsToMark.length === 0) return;
+
+      // Jalankan ini di latar belakang (fire-and-forget)
+      try {
+        const batch = firestore().batch();
+        idsToMark.forEach(id => {
+          const docRef = messagesCollection.doc(id);
+          batch.update(docRef, {
+            // Tambahkan UID kita ke array 'readBy'
+            readBy: firestore.FieldValue.arrayUnion(currentUid),
+          });
+        });
+        await batch.commit();
+      } catch (error) {
+        console.error('[ReadReceipt] Gagal update status dibaca:', error);
+      }
+    },
+    [],
+  ); // useCallback kosong, hanya dibuat sekali
+
   useEffect(() => {
+    if (!user) return () => {};
+    const currentUid = user.uid;
+
     const unsubscribe = messagesCollection
       .orderBy('createdAt', 'desc')
       .limit(50)
       .onSnapshot({ includeMetadataChanges: true }, querySnapshot => {
-        const list: MessageType[] = [];
+        const list: ClientMessageType[] = [];
+        const idsToMarkAsRead: string[] = []; // Kumpulkan pesan untuk di-update
 
-        // Loop melalui semua dokumen di snapshot
         querySnapshot.forEach(doc => {
-          const data = doc.data();
+          // Ambil data dan pastikan tipenya
+          const data = doc.data() as Omit<FirestoreMessageType, 'id'>;
           const isPending = doc.metadata.hasPendingWrites;
+          const isMyMessage = data.user.uid === currentUid;
+
+          // Hitung status client-side
+          let status: MessageStatus = 'sent'; // Default
+          if (isPending) {
+            status = 'pending';
+          } else if (isMyMessage && data.readBy && data.readBy.length > 1) {
+            // Jika ini pesan saya, dan 'readBy' punya > 1 UID
+            // (karena UID kita sendiri sudah ada di sana)
+            status = 'read';
+          }
+
+          // Logika untuk menandai "dibaca"
+          if (
+            !isMyMessage && // Ini bukan pesan saya
+            !data.readBy?.includes(currentUid) // Saya belum membacanya
+          ) {
+            idsToMarkAsRead.push(doc.id);
+          }
 
           list.push({
             id: doc.id,
@@ -69,15 +121,19 @@ const ChatScreen: React.FC = () => {
               : new Date(),
             text: data.text,
             imageBase64: data.imageBase64,
-            status: isPending ? 'pending' : 'sent', // <-- Tetapkan status
+            readBy: data.readBy || [], // Ambil array readBy
+            status: status, // Status yang sudah dihitung
           });
         });
 
-        setMessages(list); // Set ulang semua messages
+        setMessages(list);
+
+        // Jalankan update "dibaca" di latar belakang
+        markMessagesAsRead(idsToMarkAsRead, currentUid);
       });
 
     return () => unsubscribe();
-  }, []);
+  }, [user, markMessagesAsRead]); // Tambahkan dependensi
 
   // --- MODIFIKASI FUNGSI MENGIRIM PESAN ---
   // Sekarang hanya ada 1 fungsi kirim, yang dipanggil oleh tombol "Kirim"
@@ -108,6 +164,7 @@ const ChatScreen: React.FC = () => {
         },
         createdAt: clientTimestamp, // Gunakan timestamp klien untuk 'pending'
         status: 'pending',
+        readBy: [user.uid],
       };
 
       // Tambahkan teks dan/atau gambar jika ada
@@ -174,14 +231,12 @@ const ChatScreen: React.FC = () => {
     }
 
     // --- JANGAN KIRIM! TAPI SET KE STATE PRATINJAU ---
-    // await sendMessage(base64); // <-- HAPUS INI
-    setPendingImage(base64); // <-- GANTI DENGAN INI
+    setPendingImage(base64);
     setUploading(false); // Selesai processing
   };
 
-  // ... (renderItem sama seperti Task 7.4)
   const renderItem = useCallback(
-    ({ item, index }: { item: MessageType }) => {
+    ({ item, index }: { item: ClientMessageType }) => {
       let showDateSeparator = false;
       const nextMessage = messages[index + 1];
 
