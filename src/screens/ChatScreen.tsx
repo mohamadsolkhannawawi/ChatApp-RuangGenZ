@@ -14,6 +14,7 @@ import {
   Alert,
   TouchableOpacity,
   ActivityIndicator,
+  Image,
 } from 'react-native';
 import firestore from '@react-native-firebase/firestore';
 import auth from '@react-native-firebase/auth';
@@ -42,6 +43,7 @@ const ChatScreen: React.FC = () => {
   const [messages, setMessages] = useState<MessageType[]>([]);
   // 'uploading' sekarang berarti 'memproses gambar'
   const [uploading, setUploading] = useState(false);
+  const [pendingImage, setPendingImage] = useState<string | null>(null);
 
   const handleLogout = () => {
     auth().signOut();
@@ -77,122 +79,115 @@ const ChatScreen: React.FC = () => {
     return () => unsubscribe();
   }, []);
 
-  // --- FUNGSI MENGIRIM PESAN ---
-  const sendMessage = useCallback(
-    async (base64String: string | null = null) => {
-      if (!message.trim() && !base64String) {
-        return;
+  // --- MODIFIKASI FUNGSI MENGIRIM PESAN ---
+  // Sekarang hanya ada 1 fungsi kirim, yang dipanggil oleh tombol "Kirim"
+  const sendMessage = useCallback(async () => {
+    // Ambil teks dan gambar dari state
+    const textToSend = message.trim();
+    const imageToSend = pendingImage;
+
+    // Validasi: Jangan kirim jika tidak ada apa-apa
+    if (!textToSend && !imageToSend) {
+      return;
+    }
+    if (!user) return;
+
+    setUploading(true); // Tampilkan loading saat mengirim
+    try {
+      const userDoc = await firestore().collection('users').doc(user.uid).get();
+      const userData = userDoc.data() as UserData;
+
+      const clientTimestamp = new Date();
+
+      // Buat dokumen pesan dasar
+      const messageDoc: Omit<MessageType, 'id' | 'createdAt'> = {
+        user: {
+          uid: user.uid,
+          displayName: userData.displayName || 'Anonim',
+          email: userData.email,
+        },
+        createdAt: clientTimestamp, // Gunakan timestamp klien untuk 'pending'
+        status: 'pending',
+      };
+
+      // Tambahkan teks dan/atau gambar jika ada
+      if (imageToSend) {
+        messageDoc.imageBase64 = imageToSend;
       }
-      if (!user) return;
-
-      setUploading(true); // Tampilkan loading saat mengirim
-      try {
-        const userDoc = await firestore()
-          .collection('users')
-          .doc(user.uid)
-          .get();
-        const userData = userDoc.data() as UserData;
-
-        const clientTimestamp = new Date();
-
-        const messageDoc: Omit<MessageType, 'id'> = {
-          user: {
-            uid: user.uid,
-            displayName: userData.displayName || 'Anonim',
-            email: userData.email,
-          },
-          // Gunakan timestamp klien untuk data 'pending'
-          createdAt: clientTimestamp,
-          // Set status 'pending' secara manual
-          status: 'pending',
-        };
-
-        if (base64String) {
-          messageDoc.imageBase64 = base64String; // Simpan Base64
-          if (message.trim()) {
-            messageDoc.text = message;
-          }
-        } else {
-          messageDoc.text = message;
-        }
-
-        const finalDoc = {
-          ...messageDoc,
-          // Ganti 'createdAt' klien dengan timestamp server saat dikirim
-          createdAt: firestore.FieldValue.serverTimestamp(),
-        };
-
-        await messagesCollection.add(finalDoc);
-        setMessage('');
-      } catch (error: any) {
-        console.error('Gagal mengirim pesan:', error);
-        // Tangkap error jika dokumen terlalu besar
-        if (error.code === 'firestore/invalid-argument') {
-          Alert.alert(
-            'Gagal Mengirim',
-            'Ukuran gambar terlalu besar (melebihi 1MB) setelah dikompresi.',
-          );
-        } else {
-          Alert.alert('Gagal Mengirim', 'Terjadi kesalahan.');
-        }
-      } finally {
-        setUploading(false); // Sembunyikan loading
+      if (textToSend) {
+        messageDoc.text = textToSend;
       }
-    },
-    [message, user],
-  );
 
-  // --- FUNGSI MEMILIH GAMBAR ---
+      // Ganti createdAt klien dengan timestamp server saat dikirim
+      const finalDoc = {
+        ...messageDoc,
+        createdAt: firestore.FieldValue.serverTimestamp(),
+      };
+
+      await messagesCollection.add(finalDoc);
+
+      // --- BERSIHKAN STATE SETELAH TERKIRIM ---
+      setMessage('');
+      setPendingImage(null); // <-- Hapus gambar dari pratinjau
+    } catch (error: any) {
+      console.error('Gagal mengirim pesan:', error);
+      // ... (penanganan error 1MB)
+    } finally {
+      setUploading(false); // Sembunyikan loading
+    }
+  }, [message, user, pendingImage]); // <-- Tambahkan pendingImage ke dependensi
+
+  // --- MODIFIKASI FUNGSI MEMILIH GAMBAR ---
   const handlePickImage = async () => {
     if (uploading) return;
 
-    // Opsi untuk kompresi gambar dan mengambil Base64
     const options: ImageLibraryOptions = {
       mediaType: 'photo',
-      includeBase64: true, // Ambil string Base64
-      maxWidth: 500, // Kompresi gambar
-      maxHeight: 500, // Kompresi gambar
-      quality: 0.7, // (0.0 - 1.0) Kompresi kualitas
+      includeBase64: true,
+      maxWidth: 500,
+      maxHeight: 500,
+      quality: 0.7,
     };
 
+    setUploading(true); // Tampilkan 'processing'
     const result = await launchImageLibrary(options);
+
     if (result.didCancel || !result.assets || result.assets.length === 0) {
+      setUploading(false); // Batal
       return;
     }
 
     const base64 = result.assets[0].base64;
     if (!base64) {
       Alert.alert('Error', 'Gagal mendapatkan data gambar (Base64).');
+      setUploading(false);
       return;
     }
 
-    // Pengecekan ukuran
     if (base64.length > MAX_BASE64_SIZE) {
       Alert.alert(
         'Gambar Terlalu Besar',
-        `Ukuran gambar melebihi batas (maks 1MB). Coba pilih gambar lain.`,
+        `Ukuran gambar melebihi batas (maks 1MB).`,
       );
+      setUploading(false);
       return;
     }
 
-    // Kirim pesan dengan data Base64
-    await sendMessage(base64);
+    // --- JANGAN KIRIM! TAPI SET KE STATE PRATINJAU ---
+    // await sendMessage(base64); // <-- HAPUS INI
+    setPendingImage(base64); // <-- GANTI DENGAN INI
+    setUploading(false); // Selesai processing
   };
 
-  // --- RENDER ITEM ---
+  // ... (renderItem sama seperti Task 7.4)
   const renderItem = useCallback(
     ({ item, index }: { item: MessageType }) => {
       let showDateSeparator = false;
-
-      // Ambil pesan berikutnya (yang lebih tua, karena kita 'inverted')
       const nextMessage = messages[index + 1];
 
       if (!nextMessage) {
-        // Ini adalah pesan paling awal (paling atas di chat)
-        // Selalu tampilkan tanggal untuk pesan pertama
         showDateSeparator = true;
       } else {
-        // Bandingkan tanggal item saat ini dengan item berikutnya
         const currentDate = item.createdAt;
         const nextDate = nextMessage.createdAt;
         if (!isSameDay(currentDate, nextDate)) {
@@ -201,7 +196,6 @@ const ChatScreen: React.FC = () => {
       }
 
       return (
-        // Gunakan Fragment untuk mengelompokkan separator dan pesan
         <React.Fragment>
           {showDateSeparator && (
             <DateSeparator text={formatDateSeparator(item.createdAt)} />
@@ -210,7 +204,7 @@ const ChatScreen: React.FC = () => {
         </React.Fragment>
       );
     },
-    [user, messages], // <-- 'messages' harus ada di dependency array
+    [user, messages],
   );
 
   return (
@@ -227,12 +221,32 @@ const ChatScreen: React.FC = () => {
           contentContainerStyle={styles.list}
           inverted
         />
+
+        {/* Tampilkan loading (bisa untuk processing atau sending) */}
         {uploading && (
           <View style={styles.uploadingIndicator}>
             <ActivityIndicator size="small" />
             <Text style={{ marginLeft: 8 }}>Memproses...</Text>
           </View>
         )}
+
+        {/* --- TAMPILKAN PRATINJAU GAMBAR --- */}
+        {pendingImage && (
+          <View style={styles.previewContainer}>
+            <Image
+              source={{ uri: `data:image/jpeg;base64,${pendingImage}` }}
+              style={styles.previewImage}
+            />
+            {/* Tombol Batal Pratinjau */}
+            <TouchableOpacity
+              onPress={() => setPendingImage(null)}
+              style={styles.previewCancel}
+            >
+              <Icon name="close-circle" size={24} color="#666" />
+            </TouchableOpacity>
+          </View>
+        )}
+
         <View style={styles.inputRow}>
           <TouchableOpacity
             onPress={handlePickImage}
@@ -246,15 +260,41 @@ const ChatScreen: React.FC = () => {
             placeholder="Ketik pesan..."
             value={message}
             onChangeText={setMessage}
+            multiline // <-- Aktifkan multiline untuk caption panjang
           />
-          <Button title="Kirim" onPress={() => sendMessage(null)} />
+          {/* Tombol Kirim sekarang memanggil sendMessage tanpa parameter */}
+          <Button title="Kirim" onPress={sendMessage} />
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 };
 
+// --- TAMBAHKAN STYLE BARU UNTUK PRATINJAU ---
 const styles = StyleSheet.create({
+  // ... (styles lama tetap ada)
+  previewContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#eee',
+    backgroundColor: '#f9f9f9',
+  },
+  previewImage: {
+    width: 60,
+    height: 60,
+    borderRadius: 8,
+    marginRight: 10,
+  },
+  previewCancel: {
+    position: 'absolute',
+    top: 0,
+    left: 55, // Sesuaikan posisi X
+    backgroundColor: '#fff',
+    borderRadius: 12,
+  },
+  // Pastikan style lama masih ada
   container: { flex: 1, backgroundColor: '#fff' },
   list: { padding: 10 },
   inputRow: {
@@ -273,7 +313,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 20,
     backgroundColor: '#fff',
-    minHeight: 40,
+    // Sesuaikan untuk multiline
+    maxHeight: 120, // Batasi tinggi
+    paddingTop: 10,
+    paddingBottom: 10,
   },
   uploadButton: {
     padding: 8,
