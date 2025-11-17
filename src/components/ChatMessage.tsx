@@ -1,15 +1,30 @@
 import React from 'react';
 import { View, Text, StyleSheet, Image } from 'react-native';
 import { MessageType } from '@types/data';
+import Icon from 'react-native-vector-icons/Ionicons';
 type Props = {
   item: MessageType;
   currentUserId: string;
+};
+
+// --- BUAT FUNGSI HELPER UNTUK FORMAT WAKTU ---
+const formatTime = (date: Date): string => {
+  if (!date) return ''; // Pengaman jika tanggal tidak valid
+
+  // Format ke "13:07" (format 24 jam)
+  // 'id-ID' digunakan untuk memastikan format lokal
+  return date.toLocaleTimeString('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false, // Gunakan format 24 jam
+  });
 };
 
 // memo() adalah optimasi React untuk mencegah render ulang yang tidak perlu
 const ChatMessage: React.FC<Props> = React.memo(({ item, currentUserId }) => {
   // Tentukan apakah ini pesan kita atau bukan
   const isMyMessage = item.user.uid === currentUserId;
+  const timeString = formatTime(item.createdAt);
 
   return (
     <View
@@ -36,9 +51,22 @@ const ChatMessage: React.FC<Props> = React.memo(({ item, currentUserId }) => {
       {/* Tampilkan teks jika ada */}
       {item.text && <Text style={styles.text}>{item.text}</Text>}
 
-      {/* TODO (TASK BERIKUTNYA): 
-        Kita akan menambahkan ikon status (pending/sent) di sini
-      */}
+      {/* Tampilkan status hanya untuk pesan kita sendiri */}
+      <View style={styles.statusContainer}>
+        {/* TAMBAHKAN TAMPILAN WAKTU DI SINI */}
+        <Text style={styles.timeText}>{timeString}</Text>
+
+        {isMyMessage && (
+          <View style={styles.statusIcons}>
+            {item.status === 'pending' && (
+              <Icon name="time-outline" size={14} color="#999" />
+            )}
+            {item.status === 'sent' && (
+              <Icon name="checkmark-outline" size={16} color="#34B7F1" />
+            )}
+          </View>
+        )}
+      </View>
     </View>
   );
 });
@@ -75,6 +103,20 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     marginTop: 4,
     marginBottom: 4,
+  },
+  statusContainer: {
+    flexDirection: 'row', // Buat waktu dan ikon berdampingan
+    alignItems: 'flex-end', // Ratakan ke bawah
+    justifyContent: 'flex-end', // Dorong ke kanan
+    marginTop: 4,
+  },
+  timeText: {
+    fontSize: 12,
+    color: '#999',
+    marginRight: 4, // Beri jarak antara waktu dan ikon status
+  },
+  statusIcons: {
+    // Wrapper ini memastikan ikon tetap di sebelah kanan waktu
   },
 });
 

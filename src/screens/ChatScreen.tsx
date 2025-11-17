@@ -25,7 +25,7 @@ import {
 } from 'react-native-image-picker';
 import Icon from 'react-native-vector-icons/Ionicons';
 import ChatMessage from '@components/ChatMessage';
-import { MessageType, UserData } from '@types/data';
+import { MessageType, UserData, MessageStatus } from '@types/data';
 
 const messagesCollection = firestore().collection('messages');
 
@@ -49,10 +49,14 @@ const ChatScreen: React.FC = () => {
     const unsubscribe = messagesCollection
       .orderBy('createdAt', 'desc')
       .limit(50)
-      .onSnapshot(querySnapshot => {
+      .onSnapshot({ includeMetadataChanges: true }, querySnapshot => {
         const list: MessageType[] = [];
+
+        // Loop melalui semua dokumen di snapshot
         querySnapshot.forEach(doc => {
           const data = doc.data();
+          const isPending = doc.metadata.hasPendingWrites;
+
           list.push({
             id: doc.id,
             user: data.user,
@@ -60,10 +64,12 @@ const ChatScreen: React.FC = () => {
               ? data.createdAt.toDate()
               : new Date(),
             text: data.text,
-            imageBase64: data.imageBase64, // ambil imageBase64
+            imageBase64: data.imageBase64,
+            status: isPending ? 'pending' : 'sent', // <-- Tetapkan status
           });
         });
-        setMessages(list);
+
+        setMessages(list); // Set ulang semua messages
       });
 
     return () => unsubscribe();
@@ -85,13 +91,18 @@ const ChatScreen: React.FC = () => {
           .get();
         const userData = userDoc.data() as UserData;
 
-        const messageDoc: Omit<MessageType, 'id' | 'createdAt'> = {
+        const clientTimestamp = new Date();
+
+        const messageDoc: Omit<MessageType, 'id'> = {
           user: {
             uid: user.uid,
             displayName: userData.displayName || 'Anonim',
             email: userData.email,
           },
-          createdAt: firestore.FieldValue.serverTimestamp() as any,
+          // Gunakan timestamp klien untuk data 'pending'
+          createdAt: clientTimestamp,
+          // Set status 'pending' secara manual
+          status: 'pending',
         };
 
         if (base64String) {
@@ -103,7 +114,13 @@ const ChatScreen: React.FC = () => {
           messageDoc.text = message;
         }
 
-        await messagesCollection.add(messageDoc);
+        const finalDoc = {
+          ...messageDoc,
+          // Ganti 'createdAt' klien dengan timestamp server saat dikirim
+          createdAt: firestore.FieldValue.serverTimestamp(),
+        };
+
+        await messagesCollection.add(finalDoc);
         setMessage('');
       } catch (error: any) {
         console.error('Gagal mengirim pesan:', error);

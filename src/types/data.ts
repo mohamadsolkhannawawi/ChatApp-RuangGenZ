@@ -5,6 +5,9 @@ export type UserData = {
   displayName: string;
 };
 
+// Tipe untuk status pesan
+export type MessageStatus = 'pending' | 'sent' | 'read';
+
 // Tipe untuk pesan
 export type MessageType = {
   id: string;
@@ -12,4 +15,5 @@ export type MessageType = {
   createdAt: Date;
   text?: string;
   imageBase64?: string;
+  status: MessageStatus;
 };
