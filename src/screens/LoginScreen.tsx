@@ -1,119 +1,235 @@
-import React, { useState } from 'react';
+// File: src/screens/LoginScreen.tsx
+
+import React from 'react';
 import {
   View,
   Text,
-  TextInput,
-  Button,
   StyleSheet,
-  SafeAreaView,
+  ScrollView,
   Alert,
   TouchableOpacity,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
+import { Formik } from 'formik';
 import auth from '@react-native-firebase/auth';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import firestore from '@react-native-firebase/firestore';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { NativeStackScreenProps } from '@react-navigation/native-stack';
+
 import { AuthStackParamList } from '@types/navigation';
-import firestore from '@react-native-firebase/firestore'; // <-- Impor ini
+import { LoginSchema } from '@utils/validation';
+import { COLORS } from '@constants/colors';
 import { saveUserSession } from '@services/MMKVStorage';
+
+import CustomInput from '@components/CustomInput';
+import StyledButton from '@components/StyledButton';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
 const LoginScreen: React.FC<Props> = ({ navigation }) => {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [loading, setLoading] = useState(false);
-
-  const handleLogin = async () => {
-    if (!email || !password) {
-      Alert.alert('Error', 'Email dan password harus diisi.');
-      return;
-    }
-    setLoading(true);
+  // ... (fungsi handleLogin tetap sama persis)
+  const handleLogin = async (
+    values: any,
+    { setSubmitting }: { setSubmitting: (isSubmitting: boolean) => void },
+  ) => {
+    setSubmitting(true);
     try {
-      const userCredential = await auth().signInWithEmailAndPassword(email, password);
+      // 1. Login ke Firebase Auth
+      const userCredential = await auth().signInWithEmailAndPassword(
+        values.email,
+        values.password,
+      );
       const authUser = userCredential.user;
-      // Ambil data dari Firestore
+
+      // 2. Ambil data dari Firestore (termasuk username & fullName)
       const userDoc = await firestore()
         .collection('users')
         .doc(authUser.uid)
         .get();
-      if (!userDoc.exists) {
-        // Jika user ada di Auth tapi tidak di Firestore, tetap login-kan
-        // tapi log error. Anda bisa menangani ini lebih baik nanti.
-        console.warn(
-          '[Login] User ada di Auth tapi data tidak ada di Firestore.',
-        );
-      }
-      const userData = userDoc.data() || { email: authUser.email }; // Fallback
 
-      // Gabungkan data
+      if (!userDoc.exists) {
+        await auth().signOut();
+        throw new Error('Data pengguna tidak ditemukan di database.');
+      }
+      const userData = userDoc.data();
+
+      // 3. Gabungkan data Auth dan Firestore
       const sessionData = { ...authUser.toJSON(), ...userData };
 
-      // Simpan ke MMKV
+      // 4. Simpan sesi LENGKAP ke MMKV
       saveUserSession(sessionData);
       console.log('[Login] Sesi disimpan ke MMKV.');
-      // AuthContext akan otomatis mendeteksi login ini
     } catch (error: any) {
       console.error('[Login] Gagal:', error);
-      Alert.alert('Login Gagal', error.message);
+      let errorMessage = 'Email atau password Anda salah.';
+      if (
+        error.code === 'auth/user-not-found' ||
+        error.code === 'auth/wrong-password' ||
+        error.code === 'auth/invalid-credential'
+      ) {
+        errorMessage = 'Email atau password Anda salah.';
+      } else {
+        errorMessage = error.message;
+      }
+      Alert.alert('Login Gagal', errorMessage);
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.content}>
-        <Text style={styles.title}>Selamat Datang</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Email"
-          value={email}
-          onChangeText={setEmail}
-          keyboardType="email-address"
-          autoCapitalize="none"
-        />
-        <TextInput
-          style={styles.input}
-          placeholder="Password"
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-        />
-        <Button
-          title={loading ? 'Loading...' : 'Login'}
-          onPress={handleLogin}
-          disabled={loading}
-        />
-        <TouchableOpacity
-          style={styles.link}
-          onPress={() => navigation.navigate('Register')}
-        >
-          <Text style={styles.linkText}>Belum punya akun? Register</Text>
-        </TouchableOpacity>
-      </View>
+    <SafeAreaView style={styles.safeArea}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <ScrollView
+          contentContainerStyle={styles.container}
+          keyboardShouldPersistTaps="handled">
+          <View style={styles.logoContainer}>
+            <Text style={styles.logoText}>Z</Text>
+          </View>
+
+          <Text style={styles.title}>Ruang GenZ</Text>
+          <Text style={styles.subtitle}>Sign In</Text>
+
+          <Formik
+            initialValues={{ email: '', password: '' }}
+            validationSchema={LoginSchema}
+            onSubmit={handleLogin}>
+            {({
+              handleChange,
+              handleBlur,
+              handleSubmit,
+              values,
+              errors,
+              touched,
+              isSubmitting,
+            }) => (
+              <View style={styles.formContainer}>
+                <CustomInput
+                  placeholder="Email"
+                  iconName="mail-outline"
+                  onChangeText={handleChange('email')}
+                  onBlur={handleBlur('email')}
+                  value={values.email}
+                  error={errors.email}
+                  touched={touched.email}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                />
+                <CustomInput
+                  placeholder="Password"
+                  iconName="lock-closed-outline"
+                  onChangeText={handleChange('password')}
+                  onBlur={handleBlur('password')}
+                  value={values.password}
+                  error={errors.password}
+                  touched={touched.password}
+                  secureTextEntry
+                />
+                <TouchableOpacity onPress={() => Alert.alert('Fitur', 'Fitur Lupa Password belum dibuat.')}>
+                  <Text style={styles.forgotText}>Forgot Password?</Text>
+                </TouchableOpacity>
+
+                <StyledButton
+                  title="Sign In"
+                  onPress={handleSubmit as any}
+                  loading={isSubmitting}
+                />
+              </View>
+            )}
+          </Formik>
+
+          <Text style={styles.orText}>or</Text>
+
+          <View style={styles.footer}>
+            <Text style={styles.footerText}>Don't have an account? </Text>
+            <TouchableOpacity onPress={() => navigation.navigate('Register')}>
+              <Text style={styles.linkText}>Sign up</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f5f5f5' },
-  content: { flex: 1, justifyContent: 'center', padding: 20 },
-  title: {
-    fontSize: 26,
+  safeArea: {
+    flex: 1,
+    backgroundColor: COLORS.backgroundLight,
+  },
+  container: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    padding: 24,
+  },
+  logoContainer: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+    marginBottom: 32,
+    shadowColor: COLORS.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 5,
+    elevation: 10,
+  },
+  logoText: {
+    color: COLORS.white,
+    fontSize: 48,
     fontWeight: 'bold',
+    fontFamily: 'serif',
+  },
+  title: {
+    fontSize: 32,
+    fontWeight: 'bold',
+    color: COLORS.textPrimary,
     textAlign: 'center',
-    marginBottom: 20,
+    marginBottom: 8,
   },
-  input: {
-    borderWidth: 1,
-    borderColor: '#ccc',
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 20,
-    backgroundColor: '#fff',
+  subtitle: {
+    fontSize: 24,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+    marginBottom: 32,
   },
-  link: { marginTop: 20 },
-  linkText: { color: 'blue', textAlign: 'center' },
+  formContainer: {
+    width: '100%',
+  },
+  forgotText: {
+    fontSize: 14,
+    color: COLORS.primary,
+    textAlign: 'right',
+    marginBottom: 20,
+    fontWeight: '600',
+  },
+  orText: {
+    fontSize: 16,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+    marginVertical: 4,
+  },
+  footer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    marginTop: 4,
+  },
+  footerText: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+  },
+  linkText: {
+    fontSize: 14,
+    color: COLORS.primary,
+    fontWeight: 'bold',
+  },
 });
 
 export default LoginScreen;
