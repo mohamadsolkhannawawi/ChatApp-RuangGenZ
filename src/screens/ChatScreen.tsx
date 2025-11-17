@@ -8,7 +8,6 @@ import {
   Button,
   FlatList,
   StyleSheet,
-  SafeAreaView,
   KeyboardAvoidingView,
   Platform,
   Alert,
@@ -34,6 +33,7 @@ import {
 } from '@types/data';
 import DateSeparator from '@components/DateSeparator';
 import ChatMessage from '@components/ChatMessage';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const messagesCollection = firestore().collection('messages');
 
@@ -161,6 +161,7 @@ const ChatScreen: React.FC = () => {
           uid: user.uid,
           displayName: userData.displayName || 'Anonim',
           email: userData.email,
+          username: userData.username || 'no_username',
         },
         createdAt: clientTimestamp, // Gunakan timestamp klien untuk 'pending'
         status: 'pending',
