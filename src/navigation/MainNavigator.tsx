@@ -1,4 +1,6 @@
-import React from 'react';
+// File: src/navigation/MainNavigator.tsx
+
+import React, { useState } from 'react'; // <-- Impor useState
 import { View, Text, Alert, StyleSheet } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import {
@@ -14,79 +16,107 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import ChatScreen from '@screens/ChatScreen';
 import ChatHeader from '@components/ChatHeader';
 import { COLORS } from '@constants/colors';
+import StyledAlert from '@components/StyledAlert'; // <-- Impor Alert Kustom kita
 
 const Stack = createNativeStackNavigator<MainStackParamList>();
 
-const handleLogout = () => {
-  Alert.alert('Logout', 'Apakah Anda yakin ingin keluar?', [
-    { text: 'Batal', style: 'cancel' },
-    { text: 'Logout', style: 'destructive', onPress: () => auth().signOut() },
-  ]);
-};
-
 const MainNavigator = () => {
+  // --- STATE UNTUK MODAL ---
+  const [isAlertVisible, setIsAlertVisible] = useState(false);
+
+  // Fungsi ini sekarang hanya menampilkan modal
+  const handleLogoutPress = () => {
+    setIsAlertVisible(true);
+  };
+
+  // Fungsi ini akan dipanggil oleh tombol 'Confirm' di modal
+  const onConfirmLogout = () => {
+    setIsAlertVisible(false); // Tutup modal
+    auth().signOut(); // Lakukan logout
+  };
+
   return (
-    <Stack.Navigator
-      screenOptions={{
-        headerShadowVisible: false, // Hilangkan bayangan header
-        headerStyle: { backgroundColor: COLORS.backgroundLight },
-      }}
-    >
-      <Stack.Screen
-        name="Chat"
-        component={ChatScreen}
-        options={{
-          headerTitle: () => <ChatHeader />,
-          headerTitleAlign: 'left', // Posisikan judul di kiri
-          headerRight: () => (
-            <Menu>
-              <MenuTrigger
-                customStyles={{ triggerWrapper: styles.menuTrigger }}
-              >
-                <Icon
-                  name="ellipsis-vertical"
-                  size={24}
-                  color={COLORS.textPrimary}
-                />
-              </MenuTrigger>
-              <MenuOptions
-                customStyles={{ optionsContainer: styles.menuOptions }}
-              >
-                <MenuOption
-                  onSelect={() =>
-                    Alert.alert('Fitur', 'Fitur Ubah Profile belum tersedia.')
-                  }
-                >
-                  <View style={styles.menuOption}>
-                    <Icon
-                      name="person-outline"
-                      size={22}
-                      color={COLORS.textPrimary}
-                    />
-                    <Text style={styles.menuOptionText}>Ubah Profile</Text>
-                  </View>
-                </MenuOption>
-                <View style={styles.divider} />
-                <MenuOption onSelect={handleLogout}>
-                  <View style={styles.menuOption}>
-                    <Icon
-                      name="log-out-outline"
-                      size={22}
-                      color={COLORS.danger}
-                    />
-                    <Text
-                      style={[styles.menuOptionText, { color: COLORS.danger }]}
-                    >
-                      Logout
-                    </Text>
-                  </View>
-                </MenuOption>
-              </MenuOptions>
-            </Menu>
-          ),
+    // React.Fragment agar bisa merender Modal
+    <>
+      <Stack.Navigator
+        screenOptions={{
+          headerShadowVisible: false,
+          headerStyle: { backgroundColor: COLORS.backgroundLight },
         }}
+      >
+        <Stack.Screen
+          name="Chat"
+          component={ChatScreen}
+          options={{
+            headerTitle: () => <ChatHeader />,
+            headerTitleAlign: 'left', // Posisikan judul di kiri
+            headerRight: () => (
+              <Menu>
+                <MenuTrigger
+                  customStyles={{ triggerWrapper: styles.menuTrigger }}
+                >
+                  <Icon
+                    name="ellipsis-vertical"
+                    size={24}
+                    color={COLORS.textPrimary}
+                  />
+                </MenuTrigger>
+                <MenuOptions
+                  customStyles={{ optionsContainer: styles.menuOptions }}
+                >
+                  {/* Opsi Ubah Profile (Biarkan dengan Alert biasa) */}
+                  <MenuOption
+                    onSelect={() =>
+                      Alert.alert('Fitur', 'Fitur Ubah Profile belum tersedia.')
+                    }
+                  >
+                    <View style={styles.menuOption}>
+                      <Icon
+                        name="person-outline"
+                        size={22}
+                        color={COLORS.textPrimary}
+                      />
+                      <Text style={styles.menuOptionText}>Ubah Profile</Text>
+                    </View>
+                  </MenuOption>
+
+                  <View style={styles.divider} />
+
+                  {/* --- OPSI LOGOUT (GANTI DENGAN MODAL KITA) --- */}
+                  <MenuOption onSelect={handleLogoutPress}>
+                    <View style={styles.menuOption}>
+                      <Icon
+                        name="log-out-outline"
+                        size={22}
+                        color={COLORS.danger}
+                      />
+                      <Text
+                        style={[
+                          styles.menuOptionText,
+                          { color: COLORS.danger },
+                        ]}
+                      >
+                        Logout
+                      </Text>
+                    </View>
+                  </MenuOption>
+                </MenuOptions>
+              </Menu>
+            ),
+          }}
+        />
+      </Stack.Navigator>
+
+      {/* --- RENDER MODAL --- */}
+      <StyledAlert
+        isVisible={isAlertVisible}
+        title="Logout"
+        message="Apakah Anda yakin ingin keluar dari Ruang GenZ?"
+        confirmText="Logout"
+        onClose={() => setIsAlertVisible(false)}
+        onConfirm={onConfirmLogout}
       />
-    </Stack.Navigator>
+    </>
   );
 };
 

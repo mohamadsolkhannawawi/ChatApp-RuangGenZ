@@ -4,6 +4,7 @@ import {
   Text,
   StyleSheet,
   ActivityIndicator,
+  ViewStyle,
 } from 'react-native';
 import { COLORS } from '@constants/colors';
 
@@ -12,6 +13,7 @@ type Props = {
   onPress: () => void;
   loading?: boolean;
   disabled?: boolean;
+  style?: ViewStyle;
 };
 
 const StyledButton: React.FC<Props> = ({
@@ -19,12 +21,14 @@ const StyledButton: React.FC<Props> = ({
   onPress,
   loading,
   disabled,
+  style,
 }) => {
   return (
     <TouchableOpacity
       style={[
         styles.container,
-        (disabled || loading) && styles.disabled, // Buat tombol jadi abu-abu
+        (disabled || loading) && styles.disabled,
+        style,
       ]}
       onPress={onPress}
       disabled={disabled || loading}
@@ -42,10 +46,10 @@ const styles = StyleSheet.create({
   container: {
     backgroundColor: COLORS.primary,
     padding: 16,
-    borderRadius: 30, // Sangat bundar
+    borderRadius: 30,
     alignItems: 'center',
     marginVertical: 12,
-    shadowColor: COLORS.primary, // Bayangan
+    shadowColor: COLORS.primary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 5,
