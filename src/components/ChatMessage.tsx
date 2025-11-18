@@ -2,27 +2,23 @@ import React from 'react';
 import { View, Text, StyleSheet, Image } from 'react-native';
 import { ClientMessageType } from '@types/data';
 import Icon from 'react-native-vector-icons/Ionicons';
+import { COLORS } from '@constants/colors';
+
+const formatTime = (date: Date): string => {
+  if (!date) return '';
+  return date.toLocaleTimeString('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+};
+
 type Props = {
   item: ClientMessageType;
   currentUserId: string;
 };
 
-// --- BUAT FUNGSI HELPER UNTUK FORMAT WAKTU ---
-const formatTime = (date: Date): string => {
-  if (!date) return ''; // Pengaman jika tanggal tidak valid
-
-  // Format ke "13:07" (format 24 jam)
-  // 'id-ID' digunakan untuk memastikan format lokal
-  return date.toLocaleTimeString('id-ID', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false, // Gunakan format 24 jam
-  });
-};
-
-// memo() adalah optimasi React untuk mencegah render ulang yang tidak perlu
 const ChatMessage: React.FC<Props> = React.memo(({ item, currentUserId }) => {
-  // Tentukan apakah ini pesan kita atau bukan
   const isMyMessage = item.user.uid === currentUserId;
   const timeString = formatTime(item.createdAt);
 
@@ -30,43 +26,49 @@ const ChatMessage: React.FC<Props> = React.memo(({ item, currentUserId }) => {
     <View
       style={[
         styles.msgBox,
-        isMyMessage ? styles.myMsg : styles.otherMsg, // Terapkan style
+        isMyMessage ? styles.myMsg : styles.otherMsg,
       ]}
     >
-      {/* Tampilkan nama pengirim jika itu BUKAN pesan kita */}
       {!isMyMessage && (
-        <Text style={styles.sender}>{item.user.displayName}</Text>
+        <View style={styles.senderContainer}>
+          <Text style={styles.senderName}>{item.user.displayName}</Text>
+          <Text style={styles.senderUsername}>@{item.user.username}</Text>
+        </View>
       )}
 
-      {/* Tampilkan gambar dari Base64 jika ada */}
       {item.imageBase64 && (
         <Image
-          source={{
-            uri: `data:image/jpeg;base64,${item.imageBase64}`,
-          }}
+          source={{ uri: `data:image/jpeg;base64,${item.imageBase64}` }}
           style={styles.image}
         />
       )}
 
-      {/* Tampilkan teks jika ada */}
-      {item.text && <Text style={styles.text}>{item.text}</Text>}
+      {item.text && (
+        <Text style={isMyMessage ? styles.textMyMsg : styles.textOtherMsg}>
+          {item.text}
+        </Text>
+      )}
 
-      {/* Tampilkan status hanya untuk pesan kita sendiri */}
       <View style={styles.statusContainer}>
-        <Text style={styles.timeText}>{timeString}</Text>
-
+        <Text
+          style={isMyMessage ? styles.timeTextMyMsg : styles.timeTextOtherMsg}
+        >
+          {timeString}
+        </Text>
         {isMyMessage && (
           <View style={styles.statusIcons}>
-            {/* --- LOGIKA STATUS BARU --- */}
             {item.status === 'pending' && (
-              <Icon name="time-outline" size={14} color="#999" />
+              <Icon name="time-outline" size={14} color={COLORS.white} />
             )}
             {item.status === 'sent' && (
-              <Icon name="checkmark-outline" size={16} color="#34B7F1" />
+              <Icon name="checkmark-outline" size={16} color={COLORS.white} />
             )}
             {item.status === 'read' && (
-              // Tampilkan centang dua (biru)
-              <Icon name="checkmark-done-outline" size={16} color="#34B7F1" />
+              <Icon
+                name="checkmark-done-outline"
+                size={16}
+                color={COLORS.white}
+              />
             )}
           </View>
         )}
@@ -75,52 +77,73 @@ const ChatMessage: React.FC<Props> = React.memo(({ item, currentUserId }) => {
   );
 });
 
+// --- STYLE UNTUK BUBBLE ---
 const styles = StyleSheet.create({
   msgBox: {
-    padding: 10,
-    marginVertical: 6,
-    borderRadius: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    marginVertical: 4,
+    borderRadius: 20,
     maxWidth: '80%',
-    minWidth: '20%',
   },
   myMsg: {
-    backgroundColor: '#d1f0ff',
+    backgroundColor: COLORS.primary,
     alignSelf: 'flex-end',
+    borderBottomRightRadius: 4,
   },
   otherMsg: {
-    backgroundColor: '#eee',
+    backgroundColor: COLORS.backgroundPrimary,
     alignSelf: 'flex-start',
+    borderBottomLeftRadius: 4,
   },
-  sender: {
-    fontWeight: 'bold',
+  senderContainer: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
     marginBottom: 4,
-    fontSize: 12,
-    color: '#333', // Warna bisa disesuaikan
   },
-  text: {
+  senderName: {
+    fontWeight: 'bold',
+    fontSize: 13,
+    color: COLORS.primary,
+  },
+  senderUsername: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
+    marginLeft: 6,
+  },
+  textMyMsg: {
     fontSize: 16,
-    color: '#000', // Warna bisa disesuaikan
+    color: COLORS.white,
+  },
+  textOtherMsg: {
+    fontSize: 16,
+    color: COLORS.textPrimary,
   },
   image: {
     width: 200,
     height: 200,
-    borderRadius: 8,
+    borderRadius: 12,
     marginTop: 4,
     marginBottom: 4,
   },
   statusContainer: {
-    flexDirection: 'row', // Buat waktu dan ikon berdampingan
-    alignItems: 'flex-end', // Ratakan ke bawah
-    justifyContent: 'flex-end', // Dorong ke kanan
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'flex-end',
     marginTop: 4,
   },
-  timeText: {
+  timeTextMyMsg: {
     fontSize: 12,
-    color: '#999',
-    marginRight: 4, // Beri jarak antara waktu dan ikon status
+    color: COLORS.white,
+    marginRight: 4,
+    opacity: 0.8,
+  },
+  timeTextOtherMsg: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
+    marginRight: 4,
   },
   statusIcons: {
-    // Wrapper ini memastikan ikon tetap di sebelah kanan waktu
   },
 });
 

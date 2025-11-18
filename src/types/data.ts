@@ -3,6 +3,7 @@ export type UserData = {
   uid: string;
   email: string;
   displayName: string;
+  username: string;
 };
 
 // Tipe data seperti yang disimpan di Firestore

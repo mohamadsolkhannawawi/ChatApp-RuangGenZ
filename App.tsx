@@ -2,6 +2,7 @@ import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { ActivityIndicator, View, StyleSheet } from 'react-native';
 import { AuthProvider, useAuth } from '@context/AuthContext';
+import { MenuProvider } from 'react-native-popup-menu';
 import AuthNavigator from '@navigation/AuthNavigator';
 import MainNavigator from '@navigation/MainNavigator';
 
@@ -27,9 +28,11 @@ const Root = () => {
 const App = () => {
   return (
     <AuthProvider>
-      <NavigationContainer>
-        <Root />
-      </NavigationContainer>
+      <MenuProvider>
+        <NavigationContainer>
+          <Root />
+        </NavigationContainer>
+      </MenuProvider>
     </AuthProvider>
   );
 };

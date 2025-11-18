@@ -34,11 +34,19 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
 
     // Listener Firebase adalah sumber kebenaran utama
     const subscriber = auth().onAuthStateChanged(firebaseUser => {
+      const sessionFromMMKV = loadUserSession();
+
       if (firebaseUser) {
-        // Firebase auth punya user (mengonfirmasi sesi MMKV)
-        // Kita set 'firebaseUser' agar state-nya adalah objek Firebase yg 'live'
-        setUser(firebaseUser);
-        console.log('[AuthContext] Listener Firebase mengonfirmasi user.');
+        // Jika ada user dari Firebase, gabungkan dengan data dari MMKV
+        // untuk mendapatkan data yang paling lengkap (termasuk fullName, username, dll).
+        const combinedUser = {
+          ...sessionFromMMKV, // Data dari MMKV (mungkin punya fullName)
+          ...firebaseUser, // Data live dari Firebase (paling update)
+        };
+        setUser(combinedUser);
+        console.log(
+          '[AuthContext] Listener Firebase mengonfirmasi user, data digabung.',
+        );
       } else {
         // Firebase bilang tidak ada user (logout / sesi hangus)
         console.log('[AuthContext] Listener Firebase: tidak ada user.');
