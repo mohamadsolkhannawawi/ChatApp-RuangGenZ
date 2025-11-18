@@ -32,9 +32,7 @@ const StyledAlert: React.FC<Props> = ({
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.message}>{message}</Text>
 
-          {/* --- PERUBAHAN TATA LETAK TOMBOL --- */}
           <View style={styles.buttonContainer}>
-            {/* Tombol Batal (Kiri) */}
             <TouchableOpacity
               onPress={onClose}
               style={[styles.buttonBase, styles.cancelButton]}
@@ -44,7 +42,6 @@ const StyledAlert: React.FC<Props> = ({
               </Text>
             </TouchableOpacity>
 
-            {/* Tombol Logout (Kanan) */}
             <StyledButton
               title={confirmText}
               onPress={onConfirm}
@@ -90,7 +87,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 24,
   },
-  // --- STYLE UNTUK TATA LETAK SEJAJAR ---
   buttonContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',

@@ -1,5 +1,3 @@
-// File: src/components/DateSeparator.tsx
-
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 
@@ -17,12 +15,12 @@ const DateSeparator: React.FC<Props> = ({ text }) => {
 
 const styles = StyleSheet.create({
   container: {
-    alignSelf: 'center', // Posisikan di tengah
-    backgroundColor: '#e0e0e0', // Warna abu-abu
+    alignSelf: 'center',
+    backgroundColor: '#e0e0e0',
     borderRadius: 12,
     paddingVertical: 6,
     paddingHorizontal: 12,
-    marginVertical: 12, // Beri jarak atas-bawah
+    marginVertical: 12,
   },
   text: {
     fontSize: 12,

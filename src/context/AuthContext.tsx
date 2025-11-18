@@ -11,14 +11,13 @@ import {
   clearUserSession,
   saveUserSession,
 } from '@services/MMKVStorage';
-import { UserData } from '@types/data'; // Pastikan tipe ini diimpor atau didefinisikan
+import { UserData } from '@types/data';
 
-// Tipe User kita sekarang bisa berupa objek JSON dari MMKV atau objek live Firebase
 type User = UserData | null;
 
 interface AuthContextType {
   user: User;
-  loading: boolean; // Mengganti nama 'initializing' menjadi 'loading' agar lebih umum
+  loading: boolean;
   login: (sessionData: UserData) => void;
   logout: () => void;
 }
@@ -37,39 +36,32 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
   const [user, setUser] = useState<User>(null);
 
   useEffect(() => {
-    // Listener Firebase adalah sumber kebenaran utama
     const subscriber = auth().onAuthStateChanged(firebaseUser => {
       if (firebaseUser) {
-        // User terautentikasi menurut Firebase.
-        // Muat data lengkap dari MMKV untuk mendapatkan info tambahan (username, dll).
         const session = loadUserSession();
-        // Hanya set user jika data sesi ada, untuk menghindari state yang tidak lengkap.
         if (session) {
           setUser(session);
         }
       } else {
-        // User tidak terautentikasi. Bersihkan state dan storage.
         clearUserSession();
         setUser(null);
       }
 
-      setLoading(false); // Sembunyikan loading screen setelah pengecekan pertama selesai.
+      setLoading(false);
     });
 
-    return subscriber; // Unsubscribe
-  }, []); // Hapus dependensi untuk mencegah infinite loop. Jalankan sekali saja.
+    return subscriber;
+  }, []);
 
-  // Fungsi untuk login: simpan sesi DAN update state
   const login = (sessionData: UserData) => {
     try {
       saveUserSession(sessionData);
-      setUser(sessionData); // Ini adalah langkah kunci yang hilang
+      setUser(sessionData);
     } catch (e) {
       console.error('[AuthContext] Gagal menyimpan sesi:', e);
     }
   };
 
-  // Fungsi untuk logout
   const logout = async () => {
     try {
       await auth().signOut();
@@ -90,7 +82,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
 
-// Custom Hook (tidak berubah)
 export const useAuth = (): AuthContextType => {
   const context = useContext(AuthContext);
   if (!context) {

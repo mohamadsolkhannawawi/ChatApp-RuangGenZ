@@ -4,7 +4,7 @@ import { ActivityIndicator, View, StyleSheet } from 'react-native';
 import { AuthProvider, useAuth } from '@context/AuthContext';
 import AuthNavigator from '@navigation/AuthNavigator';
 import MainNavigator from '@navigation/MainNavigator';
-import { MenuProvider } from 'react-native-popup-menu'; // <-- 1. Impor
+import { MenuProvider } from 'react-native-popup-menu';
 
 const Root = () => {
   const { user, initializing } = useAuth();
@@ -20,7 +20,6 @@ const Root = () => {
 
 const App = () => {
   return (
-    // --- Bungkus SEMUANYA dengan MenuProvider ---
     <MenuProvider>
       <AuthProvider>
         <NavigationContainer>

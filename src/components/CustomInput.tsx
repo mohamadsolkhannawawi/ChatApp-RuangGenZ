@@ -14,15 +14,13 @@ type Props = {
   value: string;
   onChangeText: (text: string) => void;
   onBlur: (e: any) => void;
-  iconName: string; // Ikon di sebelah kiri
+  iconName: string;
   secureTextEntry?: boolean;
 
-  // Props dari Formik
   error?: string;
   touched?: boolean;
 
-  // Props lain
-  [key: string]: any; // Untuk ...props
+  [key: string]: any;
 };
 
 const CustomInput: React.FC<Props> = ({
@@ -44,7 +42,7 @@ const CustomInput: React.FC<Props> = ({
       <View
         style={[
           styles.inputContainer,
-          hasError ? styles.inputError : styles.inputDefault, // Style border
+          hasError ? styles.inputError : styles.inputDefault,
         ]}
       >
         <Icon
@@ -65,7 +63,6 @@ const CustomInput: React.FC<Props> = ({
           {...props}
         />
 
-        {/* Ikon mata untuk password */}
         {secureTextEntry && (
           <TouchableOpacity onPress={() => setIsPasswordVisible(prev => !prev)}>
             <Icon
@@ -78,7 +75,6 @@ const CustomInput: React.FC<Props> = ({
         )}
       </View>
 
-      {/* Pesan error dinamis */}
       {hasError && <Text style={styles.errorText}>{error}</Text>}
     </View>
   );
@@ -99,7 +95,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.backgroundPrimary,
   },
   inputError: {
-    borderColor: COLORS.danger, // Border merah saat error
+    borderColor: COLORS.danger,
   },
   icon: {
     paddingLeft: 16,

@@ -35,13 +35,11 @@ const RegisterScreen: React.FC<Props> = ({ navigation }) => {
     let authUser: FirebaseAuthTypes.User | null = null;
 
     try {
-      // 1. Buat user di Firebase Auth DULU
       const userCredential = await auth().createUserWithEmailAndPassword(
         values.email,
         values.password,
       );
       authUser = userCredential.user;
-      // Set displayName di profile Firebase Auth supaya tampil di header
       try {
         await authUser.updateProfile({ displayName: values.fullName });
         console.log('[Register] displayName diupdate di Auth.');
@@ -53,7 +51,6 @@ const RegisterScreen: React.FC<Props> = ({ navigation }) => {
         authUser.uid,
       );
 
-      // 2. SEKARANG cek apakah username unik
       const usernameLower = values.username.toLowerCase();
       const usernameQuery = await firestore()
         .collection('users')
@@ -67,30 +64,25 @@ const RegisterScreen: React.FC<Props> = ({ navigation }) => {
         };
       }
 
-      // 3. Jika unik, lanjutkan simpan data
-      // Ambil FieldValue runtime jika tersedia. FirebaseFirestoreTypes adalah tipe TS
-      // dan tidak ada pada runtime, jadi akses via (firestore as any).FieldValue
       const FieldValueRuntime = (firestore as any).FieldValue;
       const createdAtValue =
         FieldValueRuntime &&
         typeof FieldValueRuntime.serverTimestamp === 'function'
           ? FieldValueRuntime.serverTimestamp()
-          : new Date(); // fallback: gunakan timestamp client jika FieldValue tidak tersedia
+          : new Date();
 
       const userData = {
         uid: authUser.uid,
         email: values.email,
         fullName: values.fullName,
         username: usernameLower,
-        createdAt: createdAtValue, // FieldValue.serverTimestamp() atau new Date()
-        displayName: values.fullName || values.username, // Fallback ke username jika fullName kosong
+        createdAt: createdAtValue,
+        displayName: values.fullName || values.username,
       };
       await firestore().collection('users').doc(authUser.uid).set(userData);
       console.log('[Register] Data pengguna disimpan di Firestore.');
 
-      // 4. Gabungkan dan simpan sesi MMKV
       const sessionData = { ...authUser.toJSON(), ...userData };
-      // Pastikan createdAt adalah nilai yang bisa di-serialisasi sebelum disimpan
       if (
         sessionData.createdAt &&
         typeof sessionData.createdAt.toDate === 'function'
@@ -99,7 +91,7 @@ const RegisterScreen: React.FC<Props> = ({ navigation }) => {
       } else if (sessionData.createdAt instanceof Date) {
         sessionData.createdAt = sessionData.createdAt.toISOString();
       }
-      login(sessionData); // Ganti saveUserSession dengan login dari context
+      login(sessionData);
     } catch (error: any) {
       console.error('[Register] Gagal:', error);
       if (error.code === 'firestore/username-taken') {
@@ -271,12 +263,12 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: COLORS.textPrimary,
     textAlign: 'center',
-    fontFamily: 'serif', // Samakan font dengan logo
+    fontFamily: 'serif',
     marginBottom: 8,
   },
   subtitle: {
-    fontSize: 16, // Sesuaikan ukuran untuk teks baru
-    fontWeight: 'normal', // Buat teks tidak terlalu tebal
+    fontSize: 16,
+    fontWeight: 'normal',
     color: COLORS.textSecondary,
     textAlign: 'center',
     marginBottom: 32,

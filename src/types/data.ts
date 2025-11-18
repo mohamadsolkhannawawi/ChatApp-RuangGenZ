@@ -1,4 +1,3 @@
-// Tipe untuk data Firestore user
 export type UserData = {
   uid: string;
   email: string;
@@ -6,20 +5,17 @@ export type UserData = {
   username: string;
 };
 
-// Tipe data seperti yang disimpan di Firestore
 export type FirestoreMessageType = {
   id: string;
   user: UserData;
-  createdAt: Date; // Kita akan asumsikan ini dikonversi di klien
+  createdAt: Date;
   text?: string;
   imageBase64?: string;
-  readBy: string[]; //(Array of UIDs)
+  readBy: string[];
 };
 
-// Tipe untuk status pesan
 export type MessageStatus = 'pending' | 'sent' | 'read';
 
-// Tipe ini menggabungkan data Firestore + status client-side
 export type ClientMessageType = FirestoreMessageType & {
   status: MessageStatus;
 };

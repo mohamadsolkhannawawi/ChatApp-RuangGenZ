@@ -21,7 +21,6 @@ import {
 } from 'react-native-image-picker';
 import Icon from 'react-native-vector-icons/Ionicons';
 
-// Impor komponen baru
 import ChatInputBar from '@components/ChatInputBar';
 import ChatMessage from '@components/ChatMessage';
 import DateSeparator from '@components/DateSeparator';
@@ -60,7 +59,6 @@ const ChatScreen: React.FC = () => {
     };
   }, []);
 
-  // ... (fungsi markMessagesAsRead dan useEffect onSnapshot tidak berubah)
   const markMessagesAsRead = useCallback(
     async (idsToMark: string[], currentUid: string) => {
       if (idsToMark.length === 0) return;
@@ -79,7 +77,6 @@ const ChatScreen: React.FC = () => {
           });
           await batch.commit();
         } else {
-          // Fallback: lakukan update manual untuk setiap dokumen (baca -> gabungkan -> tulis)
           await Promise.all(
             idsToMark.map(async id => {
               try {
@@ -110,7 +107,6 @@ const ChatScreen: React.FC = () => {
   useEffect(() => {
     if (!user) return () => {};
 
-    // Cara aman untuk mendapatkan UID, baik dari objek Firebase maupun dari sesi MMKV
     const currentUid = (user as any).uid || (user as any)._user?.uid;
 
     const unsubscribe = messagesCollection
@@ -150,7 +146,6 @@ const ChatScreen: React.FC = () => {
     return () => unsubscribe();
   }, [user, markMessagesAsRead]);
 
-  // --- FUNGSI 'SEND' SEKARANG MENGGABUNGKAN TEKS & GAMBAR ---
   const handleSend = useCallback(async () => {
     const textToSend = message.trim();
     const imageToSend = pendingImage;
@@ -164,8 +159,6 @@ const ChatScreen: React.FC = () => {
       const userDoc = await userDocRef.get();
       let userData = userDoc.data() as UserData | undefined;
 
-      // Jika dokumen pengguna tidak ada (kasus user lama yang hanya ada di Auth),
-      // buat dokumen minimal agar pengiriman pesan tidak gagal.
       if (!userDoc.exists || !userData) {
         const fallbackDisplayName = (user as any).displayName || 'Anonim';
         const fallbackUsername =
@@ -173,11 +166,10 @@ const ChatScreen: React.FC = () => {
 
         userData = {
           uid: userUid,
-          email: (user as any).email ?? '', // Fallback ke string kosong
+          email: (user as any).email ?? '',
           displayName: fallbackDisplayName,
           username: fallbackUsername,
           fullName: fallbackDisplayName,
-          // Tambahkan createdAt ke fallback data untuk konsistensi
           createdAt: new Date(),
         } as UserData;
         try {
@@ -203,7 +195,7 @@ const ChatScreen: React.FC = () => {
         user: {
           uid: userUid,
           displayName: userData?.displayName ?? 'Anonim',
-          email: userData?.email ?? '', // Pastikan email tidak undefined
+          email: userData?.email ?? '',
           username: userData?.username ?? 'no_username',
         },
         createdAt: createdAtValue as any,
@@ -255,7 +247,6 @@ const ChatScreen: React.FC = () => {
     setUploading(false);
   };
 
-  // ... (renderItem tidak berubah)
   const renderItem = useCallback(
     ({ item, index }: { item: ClientMessageType; index: number }) => {
       let showDateSeparator = false;
@@ -276,7 +267,6 @@ const ChatScreen: React.FC = () => {
     [user, messages],
   );
 
-  // Jangan render apapun jika user belum terautentikasi
   if (!user) {
     return null;
   }
@@ -286,7 +276,7 @@ const ChatScreen: React.FC = () => {
       <KeyboardAvoidingView
         style={styles.keyboardAvoidingContainer}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={90} // Nilai offset
+        keyboardVerticalOffset={90}
       >
         <FlatList
           data={messages}
@@ -296,7 +286,6 @@ const ChatScreen: React.FC = () => {
           inverted
         />
 
-        {/* Tampilkan loading indicator */}
         {uploading && (
           <View style={styles.uploadingIndicator}>
             <ActivityIndicator size="small" />
@@ -304,7 +293,6 @@ const ChatScreen: React.FC = () => {
           </View>
         )}
 
-        {/* Tampilkan pratinjau gambar */}
         {pendingImage && (
           <View style={styles.previewContainer}>
             <Image

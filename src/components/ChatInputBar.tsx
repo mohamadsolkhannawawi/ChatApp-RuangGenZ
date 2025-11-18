@@ -31,16 +31,14 @@ const ChatInputBar: React.FC<Props> = ({
       style={[
         styles.container,
         {
-          // Atur padding bawah secara dinamis
-          paddingBottom: isKeyboardVisible // Saat keyboard muncul
+          paddingBottom: isKeyboardVisible
             ? 16
-            : Platform.OS === 'ios' // Saat keyboard hilang
-            ? 34 // Padding lebih besar untuk iOS (mengakomodasi Home Indicator)
-            : 20, // Padding standar untuk Android
+            : Platform.OS === 'ios'
+            ? 34
+            : 20,
         },
       ]}
     >
-      {/* Tombol Kamera/Attach */}
       <TouchableOpacity
         onPress={onPickImage}
         style={styles.iconButton}
@@ -49,7 +47,6 @@ const ChatInputBar: React.FC<Props> = ({
         <Icon name="camera-outline" size={26} color={COLORS.textSecondary} />
       </TouchableOpacity>
 
-      {/* Text Input */}
       <View style={styles.inputContainer}>
         <TextInput
           style={styles.input}
@@ -61,7 +58,6 @@ const ChatInputBar: React.FC<Props> = ({
         />
       </View>
 
-      {/* Tombol Kirim */}
       <TouchableOpacity
         onPress={onSend}
         style={styles.sendButton}
@@ -77,8 +73,8 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    paddingHorizontal: 12, // Padding kiri dan kanan
-    paddingTop: 12, // Padding atas
+    paddingHorizontal: 12,
+    paddingTop: 12,
     backgroundColor: COLORS.backgroundLight,
     borderTopWidth: 1,
     borderTopColor: '#e0e0e0',

@@ -19,22 +19,18 @@ import StyledAlert from '@components/StyledAlert';
 const Stack = createNativeStackNavigator<MainStackParamList>();
 
 const MainNavigator = () => {
-  // --- STATE UNTUK MODAL ---
   const [isAlertVisible, setIsAlertVisible] = useState(false);
 
-  // Fungsi ini sekarang hanya menampilkan modal
   const handleLogoutPress = () => {
     setIsAlertVisible(true);
   };
 
-  // Fungsi ini akan dipanggil oleh tombol 'Confirm' di modal
   const onConfirmLogout = () => {
-    setIsAlertVisible(false); // Tutup modal
-    auth().signOut(); // Lakukan logout
+    setIsAlertVisible(false);
+    auth().signOut();
   };
 
   return (
-    // Gunakan React.Fragment agar bisa merender Modal
     <>
       <Stack.Navigator
         screenOptions={{
@@ -47,7 +43,7 @@ const MainNavigator = () => {
           component={ChatScreen}
           options={{
             headerTitle: () => <ChatHeader />,
-            headerTitleAlign: 'left', // Posisikan judul di kiri
+            headerTitleAlign: 'left',
             headerRight: () => (
               <Menu>
                 <MenuTrigger
@@ -62,7 +58,6 @@ const MainNavigator = () => {
                 <MenuOptions
                   customStyles={{ optionsContainer: styles.menuOptions }}
                 >
-                  {/* Opsi Ubah Profile (Biarkan dengan Alert biasa) */}
                   <MenuOption
                     onSelect={() =>
                       Alert.alert('Fitur', 'Fitur Ubah Profile belum tersedia.')
@@ -80,7 +75,6 @@ const MainNavigator = () => {
 
                   <View style={styles.divider} />
 
-                  {/* --- OPSI LOGOUT --- */}
                   <MenuOption onSelect={handleLogoutPress}>
                     <View style={styles.menuOption}>
                       <Icon
@@ -105,7 +99,6 @@ const MainNavigator = () => {
         />
       </Stack.Navigator>
 
-      {/* --- RENDER MODAL --- */}
       <StyledAlert
         isVisible={isAlertVisible}
         title="Logout"

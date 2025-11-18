@@ -1,5 +1,3 @@
-// File: src/screens/LoginScreen.tsx
-
 import React from 'react';
 import {
   View,
@@ -29,21 +27,18 @@ type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
 const LoginScreen: React.FC<Props> = ({ navigation }) => {
   const { login } = useAuth();
-  // ... (fungsi handleLogin tetap sama persis)
   const handleLogin = async (
     values: any,
     { setSubmitting }: { setSubmitting: (isSubmitting: boolean) => void },
   ) => {
     setSubmitting(true);
     try {
-      // 1. Login ke Firebase Auth
       const userCredential = await auth().signInWithEmailAndPassword(
         values.email,
         values.password,
       );
       const authUser = userCredential.user;
 
-      // 2. Ambil data dari Firestore (termasuk username & fullName)
       const userDoc = await firestore()
         .collection('users')
         .doc(authUser.uid)
@@ -55,15 +50,12 @@ const LoginScreen: React.FC<Props> = ({ navigation }) => {
       }
       const userData = userDoc.data();
 
-      // 3. Gabungkan data Auth dan Firestore
       const sessionData = {
         ...authUser.toJSON(),
         ...userData,
-        displayName: userData?.displayName || authUser.displayName, // Tambahkan fallback
+        displayName: userData?.displayName || authUser.displayName,
       };
 
-      // 4. Simpan sesi LENGKAP ke MMKV
-      // Pastikan createdAt adalah nilai yang bisa di-serialisasi sebelum disimpan
       if (
         sessionData.createdAt &&
         typeof sessionData.createdAt.toDate === 'function'
@@ -72,7 +64,7 @@ const LoginScreen: React.FC<Props> = ({ navigation }) => {
       } else if (sessionData.createdAt instanceof Date) {
         sessionData.createdAt = sessionData.createdAt.toISOString();
       }
-      login(sessionData); // Ganti saveUserSession dengan login dari context
+      login(sessionData);
       console.log('[Login] Sesi disimpan ke MMKV.');
     } catch (error: any) {
       console.error('[Login] Gagal:', error);
@@ -214,7 +206,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: COLORS.textPrimary,
     textAlign: 'center',
-    fontFamily: 'serif', // Samakan font dengan logo
+    fontFamily: 'serif',
     marginBottom: 8,
   },
   subtitle: {

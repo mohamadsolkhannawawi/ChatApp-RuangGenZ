@@ -23,12 +23,7 @@ const ChatMessage: React.FC<Props> = React.memo(({ item, currentUserId }) => {
   const timeString = formatTime(item.createdAt);
 
   return (
-    <View
-      style={[
-        styles.msgBox,
-        isMyMessage ? styles.myMsg : styles.otherMsg,
-      ]}
-    >
+    <View style={[styles.msgBox, isMyMessage ? styles.myMsg : styles.otherMsg]}>
       {!isMyMessage && (
         <View style={styles.senderContainer}>
           <Text style={styles.senderName}>{item.user.displayName}</Text>
@@ -77,7 +72,6 @@ const ChatMessage: React.FC<Props> = React.memo(({ item, currentUserId }) => {
   );
 });
 
-// --- STYLE UNTUK BUBBLE ---
 const styles = StyleSheet.create({
   msgBox: {
     paddingVertical: 10,
@@ -143,8 +137,7 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     marginRight: 4,
   },
-  statusIcons: {
-  },
+  statusIcons: {},
 });
 
 export default ChatMessage;
