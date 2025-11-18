@@ -2,12 +2,15 @@ import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { ActivityIndicator, View, StyleSheet } from 'react-native';
 import { AuthProvider, useAuth } from '@context/AuthContext';
+import { MenuProvider } from 'react-native-popup-menu';
 import AuthNavigator from '@navigation/AuthNavigator';
 import MainNavigator from '@navigation/MainNavigator';
-import { MenuProvider } from 'react-native-popup-menu';
 
+// Komponen Root untuk menentukan navigator
 const Root = () => {
   const { user, initializing } = useAuth();
+
+  // Tampilkan loading spinner saat Firebase inisialisasi
   if (initializing) {
     return (
       <View style={styles.container}>
@@ -15,19 +18,22 @@ const Root = () => {
       </View>
     );
   }
+
+  // Jika user ada (sudah login), tampilkan MainNavigator
+  // Jika tidak, tampilkan AuthNavigator
   return user ? <MainNavigator /> : <AuthNavigator />;
 };
 
+// Komponen App utama
 const App = () => {
   return (
-    // Bungkus SEMUANYA dengan MenuProvider ---
-    <MenuProvider>
-      <AuthProvider>
+    <AuthProvider>
+      <MenuProvider>
         <NavigationContainer>
           <Root />
         </NavigationContainer>
-      </AuthProvider>
-    </MenuProvider>
+      </MenuProvider>
+    </AuthProvider>
   );
 };
 
