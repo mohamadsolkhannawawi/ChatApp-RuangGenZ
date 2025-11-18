@@ -82,7 +82,10 @@ const ChatScreen: React.FC = () => {
 
   useEffect(() => {
     if (!user) return () => {};
-    const currentUid = user.uid;
+
+    // Cara aman untuk mendapatkan UID, baik dari objek Firebase maupun dari sesi MMKV
+    const currentUid = (user as any).uid || (user as any)._user?.uid;
+
     const unsubscribe = messagesCollection
       .orderBy('createdAt', 'desc')
       .limit(50)
