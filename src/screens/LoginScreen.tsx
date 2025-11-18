@@ -20,7 +20,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AuthStackParamList } from '@types/navigation';
 import { LoginSchema } from '@utils/validation';
 import { COLORS } from '@constants/colors';
-import { saveUserSession } from '@services/MMKVStorage';
+import { useAuth } from '@context/AuthContext';
 
 import CustomInput from '@components/CustomInput';
 import StyledButton from '@components/StyledButton';
@@ -28,6 +28,7 @@ import StyledButton from '@components/StyledButton';
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
 const LoginScreen: React.FC<Props> = ({ navigation }) => {
+  const { login } = useAuth();
   // ... (fungsi handleLogin tetap sama persis)
   const handleLogin = async (
     values: any,
@@ -55,10 +56,23 @@ const LoginScreen: React.FC<Props> = ({ navigation }) => {
       const userData = userDoc.data();
 
       // 3. Gabungkan data Auth dan Firestore
-      const sessionData = { ...authUser.toJSON(), ...userData };
+      const sessionData = {
+        ...authUser.toJSON(),
+        ...userData,
+        displayName: userData?.displayName || authUser.displayName, // Tambahkan fallback
+      };
 
       // 4. Simpan sesi LENGKAP ke MMKV
-      saveUserSession(sessionData);
+      // Pastikan createdAt adalah nilai yang bisa di-serialisasi sebelum disimpan
+      if (
+        sessionData.createdAt &&
+        typeof sessionData.createdAt.toDate === 'function'
+      ) {
+        sessionData.createdAt = sessionData.createdAt.toDate().toISOString();
+      } else if (sessionData.createdAt instanceof Date) {
+        sessionData.createdAt = sessionData.createdAt.toISOString();
+      }
+      login(sessionData); // Ganti saveUserSession dengan login dari context
       console.log('[Login] Sesi disimpan ke MMKV.');
     } catch (error: any) {
       console.error('[Login] Gagal:', error);
@@ -82,21 +96,26 @@ const LoginScreen: React.FC<Props> = ({ navigation }) => {
     <SafeAreaView style={styles.safeArea}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
         <ScrollView
           contentContainerStyle={styles.container}
-          keyboardShouldPersistTaps="handled">
+          keyboardShouldPersistTaps="handled"
+        >
           <View style={styles.logoContainer}>
             <Text style={styles.logoText}>Z</Text>
           </View>
 
           <Text style={styles.title}>Ruang GenZ</Text>
-          <Text style={styles.subtitle}>Sign In</Text>
+          <Text style={styles.subtitle}>
+            Welcome back to Ruang GenZ! Let's continue the fun!
+          </Text>
 
           <Formik
             initialValues={{ email: '', password: '' }}
             validationSchema={LoginSchema}
-            onSubmit={handleLogin}>
+            onSubmit={handleLogin}
+          >
             {({
               handleChange,
               handleBlur,
@@ -128,7 +147,11 @@ const LoginScreen: React.FC<Props> = ({ navigation }) => {
                   touched={touched.password}
                   secureTextEntry
                 />
-                <TouchableOpacity onPress={() => Alert.alert('Fitur', 'Fitur Lupa Password belum dibuat.')}>
+                <TouchableOpacity
+                  onPress={() =>
+                    Alert.alert('Fitur', 'Fitur Lupa Password belum dibuat.')
+                  }
+                >
                   <Text style={styles.forgotText}>Forgot Password?</Text>
                 </TouchableOpacity>
 
@@ -191,11 +214,12 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: COLORS.textPrimary,
     textAlign: 'center',
+    fontFamily: 'serif', // Samakan font dengan logo
     marginBottom: 8,
   },
   subtitle: {
-    fontSize: 24,
-    fontWeight: '600',
+    fontSize: 16,
+    fontWeight: 'normal',
     color: COLORS.textSecondary,
     textAlign: 'center',
     marginBottom: 32,

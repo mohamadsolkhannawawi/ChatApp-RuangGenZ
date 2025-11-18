@@ -65,14 +65,41 @@ const ChatScreen: React.FC = () => {
     async (idsToMark: string[], currentUid: string) => {
       if (idsToMark.length === 0) return;
       try {
-        const batch = firestore().batch();
-        idsToMark.forEach(id => {
-          const docRef = messagesCollection.doc(id);
-          batch.update(docRef, {
-            readBy: firestore.FieldValue.arrayUnion(currentUid),
+        const FieldValueRuntime = (firestore as any).FieldValue;
+        if (
+          FieldValueRuntime &&
+          typeof FieldValueRuntime.arrayUnion === 'function'
+        ) {
+          const batch = firestore().batch();
+          idsToMark.forEach(id => {
+            const docRef = messagesCollection.doc(id);
+            batch.update(docRef, {
+              readBy: FieldValueRuntime.arrayUnion(currentUid),
+            });
           });
-        });
-        await batch.commit();
+          await batch.commit();
+        } else {
+          // Fallback: lakukan update manual untuk setiap dokumen (baca -> gabungkan -> tulis)
+          await Promise.all(
+            idsToMark.map(async id => {
+              try {
+                const docRef = messagesCollection.doc(id);
+                const snap = await docRef.get();
+                const existing = (snap.data() as any)?.readBy || [];
+                if (!existing.includes(currentUid)) {
+                  const merged = Array.from(new Set([...existing, currentUid]));
+                  await docRef.update({ readBy: merged });
+                }
+              } catch (e) {
+                console.warn(
+                  '[ReadReceipt] Fallback update gagal untuk',
+                  id,
+                  e,
+                );
+              }
+            }),
+          );
+        }
       } catch (error) {
         console.error('[ReadReceipt] Gagal update status dibaca:', error);
       }
@@ -132,17 +159,55 @@ const ChatScreen: React.FC = () => {
 
     setUploading(true);
     try {
-      const userDoc = await firestore().collection('users').doc(user.uid).get();
-      const userData = userDoc.data() as UserData;
+      const userUid = (user as any).uid;
+      const userDocRef = firestore().collection('users').doc(userUid);
+      const userDoc = await userDocRef.get();
+      let userData = userDoc.data() as UserData | undefined;
+
+      // Jika dokumen pengguna tidak ada (kasus user lama yang hanya ada di Auth),
+      // buat dokumen minimal agar pengiriman pesan tidak gagal.
+      if (!userDoc.exists || !userData) {
+        const fallbackDisplayName = (user as any).displayName || 'Anonim';
+        const fallbackUsername =
+          ((user as any).email?.split('@')[0] as string) ?? 'no_username';
+
+        userData = {
+          uid: userUid,
+          email: (user as any).email ?? '', // Fallback ke string kosong
+          displayName: fallbackDisplayName,
+          username: fallbackUsername,
+          fullName: fallbackDisplayName,
+          // Tambahkan createdAt ke fallback data untuk konsistensi
+          createdAt: new Date(),
+        } as UserData;
+        try {
+          await userDocRef.set(userData, { merge: true });
+          console.log(
+            '[Chat] Dokumen pengguna tidak ditemukan, dibuat otomatis di Firestore.',
+          );
+        } catch (setErr) {
+          console.warn(
+            '[Chat] Gagal membuat dokumen pengguna otomatis:',
+            setErr,
+          );
+        }
+      }
+      const FieldValueRuntime = (firestore as any).FieldValue;
+      const createdAtValue =
+        FieldValueRuntime &&
+        typeof FieldValueRuntime.serverTimestamp === 'function'
+          ? FieldValueRuntime.serverTimestamp()
+          : new Date();
+
       const finalDoc: Omit<FirestoreMessageType, 'id'> = {
         user: {
-          uid: user.uid,
-          displayName: userData.displayName || 'Anonim',
-          email: userData.email,
-          username: userData.username || 'no_username',
+          uid: userUid,
+          displayName: userData?.displayName ?? 'Anonim',
+          email: userData?.email ?? '', // Pastikan email tidak undefined
+          username: userData?.username ?? 'no_username',
         },
-        createdAt: firestore.FieldValue.serverTimestamp() as any,
-        readBy: [user.uid],
+        createdAt: createdAtValue as any,
+        readBy: [userUid],
       };
       if (imageToSend) finalDoc.imageBase64 = imageToSend;
       if (textToSend) finalDoc.text = textToSend;
@@ -192,7 +257,7 @@ const ChatScreen: React.FC = () => {
 
   // ... (renderItem tidak berubah)
   const renderItem = useCallback(
-    ({ item, index }: { item: ClientMessageType }) => {
+    ({ item, index }: { item: ClientMessageType; index: number }) => {
       let showDateSeparator = false;
       const nextMessage = messages[index + 1];
       if (!nextMessage) showDateSeparator = true;
@@ -204,7 +269,7 @@ const ChatScreen: React.FC = () => {
           {showDateSeparator && (
             <DateSeparator text={formatDateSeparator(item.createdAt)} />
           )}
-          <ChatMessage item={item} currentUserId={user!.uid} />
+          <ChatMessage item={item} currentUserId={(user as any).uid} />
         </React.Fragment>
       );
     },

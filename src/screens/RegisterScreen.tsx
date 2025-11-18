@@ -1,5 +1,3 @@
-// File: src/screens/RegisterScreen.tsx
-
 import React from 'react';
 import {
   View,
@@ -20,7 +18,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AuthStackParamList } from '@types/navigation';
 import { RegisterSchema } from '@utils/validation';
 import { COLORS } from '@constants/colors';
-import { saveUserSession } from '@services/MMKVStorage';
+import { useAuth } from '@context/AuthContext';
 
 import CustomInput from '@components/CustomInput';
 import StyledButton from '@components/StyledButton';
@@ -28,6 +26,7 @@ import StyledButton from '@components/StyledButton';
 type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
 
 const RegisterScreen: React.FC<Props> = ({ navigation }) => {
+  const { login } = useAuth();
   const handleRegister = async (
     values: any,
     { setSubmitting }: { setSubmitting: (isSubmitting: boolean) => void },
@@ -42,6 +41,13 @@ const RegisterScreen: React.FC<Props> = ({ navigation }) => {
         values.password,
       );
       authUser = userCredential.user;
+      // Set displayName di profile Firebase Auth supaya tampil di header
+      try {
+        await authUser.updateProfile({ displayName: values.fullName });
+        console.log('[Register] displayName diupdate di Auth.');
+      } catch (updErr) {
+        console.warn('[Register] Gagal update displayName di Auth:', updErr);
+      }
       console.log(
         '[Register] User berhasil dibuat di Auth. UID:',
         authUser.uid,
@@ -62,20 +68,38 @@ const RegisterScreen: React.FC<Props> = ({ navigation }) => {
       }
 
       // 3. Jika unik, lanjutkan simpan data
+      // Ambil FieldValue runtime jika tersedia. FirebaseFirestoreTypes adalah tipe TS
+      // dan tidak ada pada runtime, jadi akses via (firestore as any).FieldValue
+      const FieldValueRuntime = (firestore as any).FieldValue;
+      const createdAtValue =
+        FieldValueRuntime &&
+        typeof FieldValueRuntime.serverTimestamp === 'function'
+          ? FieldValueRuntime.serverTimestamp()
+          : new Date(); // fallback: gunakan timestamp client jika FieldValue tidak tersedia
+
       const userData = {
         uid: authUser.uid,
         email: values.email,
         fullName: values.fullName,
         username: usernameLower,
-        createdAt: firestore.FieldValue.serverTimestamp(),
-        displayName: values.fullName,
+        createdAt: createdAtValue, // FieldValue.serverTimestamp() atau new Date()
+        displayName: values.fullName || values.username, // Fallback ke username jika fullName kosong
       };
       await firestore().collection('users').doc(authUser.uid).set(userData);
       console.log('[Register] Data pengguna disimpan di Firestore.');
 
       // 4. Gabungkan dan simpan sesi MMKV
       const sessionData = { ...authUser.toJSON(), ...userData };
-      saveUserSession(sessionData);
+      // Pastikan createdAt adalah nilai yang bisa di-serialisasi sebelum disimpan
+      if (
+        sessionData.createdAt &&
+        typeof sessionData.createdAt.toDate === 'function'
+      ) {
+        sessionData.createdAt = sessionData.createdAt.toDate().toISOString();
+      } else if (sessionData.createdAt instanceof Date) {
+        sessionData.createdAt = sessionData.createdAt.toISOString();
+      }
+      login(sessionData); // Ganti saveUserSession dengan login dari context
     } catch (error: any) {
       console.error('[Register] Gagal:', error);
       if (error.code === 'firestore/username-taken') {
@@ -113,7 +137,9 @@ const RegisterScreen: React.FC<Props> = ({ navigation }) => {
           </View>
 
           <Text style={styles.title}>Ruang GenZ</Text>
-          <Text style={styles.subtitle}>Sign Up</Text>
+          <Text style={styles.subtitle}>
+            Join Ruang GenZ and start your global conversation journey!
+          </Text>
 
           <Formik
             initialValues={{
@@ -245,11 +271,12 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: COLORS.textPrimary,
     textAlign: 'center',
+    fontFamily: 'serif', // Samakan font dengan logo
     marginBottom: 8,
   },
   subtitle: {
-    fontSize: 24,
-    fontWeight: '600',
+    fontSize: 16, // Sesuaikan ukuran untuk teks baru
+    fontWeight: 'normal', // Buat teks tidak terlalu tebal
     color: COLORS.textSecondary,
     textAlign: 'center',
     marginBottom: 32,

@@ -6,65 +6,85 @@ import React, {
   ReactNode,
 } from 'react';
 import auth, { FirebaseAuthTypes } from '@react-native-firebase/auth';
-import { loadUserSession, clearUserSession } from '@services/MMKVStorage';
+import {
+  loadUserSession,
+  clearUserSession,
+  saveUserSession,
+} from '@services/MMKVStorage';
+import { UserData } from '@types/data'; // Pastikan tipe ini diimpor atau didefinisikan
 
 // Tipe User kita sekarang bisa berupa objek JSON dari MMKV atau objek live Firebase
-type User = (FirebaseAuthTypes.User | object) | null;
+type User = UserData | null;
 
 interface AuthContextType {
   user: User;
-  initializing: boolean;
+  loading: boolean; // Mengganti nama 'initializing' menjadi 'loading' agar lebih umum
+  login: (sessionData: UserData) => void;
+  logout: () => void;
 }
 
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+const AuthContext = createContext<AuthContextType>({
+  user: null,
+  loading: true,
+  login: () => {},
+  logout: () => {},
+});
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({
   children,
 }) => {
-  const [initializing, setInitializing] = useState(true);
+  const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<User>(null);
 
   useEffect(() => {
-    // Coba load dari MMKV untuk auto-login cepat
-    const session = loadUserSession();
-    if (session) {
-      console.log('[AuthContext] Sesi dimuat dari MMKV.');
-      setUser(session as User);
-    }
-
     // Listener Firebase adalah sumber kebenaran utama
     const subscriber = auth().onAuthStateChanged(firebaseUser => {
-      const sessionFromMMKV = loadUserSession();
-
       if (firebaseUser) {
-        // Jika ada user dari Firebase, gabungkan dengan data dari MMKV
-        // untuk mendapatkan data yang paling lengkap (termasuk fullName, username, dll).
-        const combinedUser = {
-          ...sessionFromMMKV, // Data dari MMKV (mungkin punya fullName)
-          ...firebaseUser, // Data live dari Firebase (paling update)
-        };
-        setUser(combinedUser);
-        console.log(
-          '[AuthContext] Listener Firebase mengonfirmasi user, data digabung.',
-        );
+        // User terautentikasi menurut Firebase.
+        // Muat data lengkap dari MMKV untuk mendapatkan info tambahan (username, dll).
+        const session = loadUserSession();
+        // Hanya set user jika data sesi ada, untuk menghindari state yang tidak lengkap.
+        if (session) {
+          setUser(session);
+        }
       } else {
-        // Firebase bilang tidak ada user (logout / sesi hangus)
-        console.log('[AuthContext] Listener Firebase: tidak ada user.');
-        clearUserSession(); // Bersihkan MMKV
-        setUser(null); // Set state
+        // User tidak terautentikasi. Bersihkan state dan storage.
+        clearUserSession();
+        setUser(null);
       }
 
-      if (initializing) {
-        setInitializing(false);
-      }
+      setLoading(false); // Sembunyikan loading screen setelah pengecekan pertama selesai.
     });
 
     return subscriber; // Unsubscribe
-  }, []); // Hanya jalankan sekali saat mount
+  }, []); // Hapus dependensi untuk mencegah infinite loop. Jalankan sekali saja.
+
+  // Fungsi untuk login: simpan sesi DAN update state
+  const login = (sessionData: UserData) => {
+    try {
+      saveUserSession(sessionData);
+      setUser(sessionData); // Ini adalah langkah kunci yang hilang
+    } catch (e) {
+      console.error('[AuthContext] Gagal menyimpan sesi:', e);
+    }
+  };
+
+  // Fungsi untuk logout
+  const logout = async () => {
+    try {
+      await auth().signOut();
+      clearUserSession();
+      setUser(null);
+    } catch (e) {
+      console.error('[AuthContext] Gagal logout:', e);
+    }
+  };
 
   const value = {
     user,
-    initializing,
+    loading,
+    login,
+    logout,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
