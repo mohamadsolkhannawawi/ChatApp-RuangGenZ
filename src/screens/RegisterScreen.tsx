@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -8,8 +8,13 @@ import {
   TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
+  Image,
 } from 'react-native';
 import { Formik } from 'formik';
+import {
+  launchImageLibrary,
+  ImageLibraryOptions,
+} from 'react-native-image-picker';
 import auth, { FirebaseAuthTypes } from '@react-native-firebase/auth';
 import firestore from '@react-native-firebase/firestore';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -22,6 +27,7 @@ import { useAuth } from '@context/AuthContext';
 
 import CustomInput from '@components/CustomInput';
 import StyledButton from '@components/StyledButton';
+import Avatar from '@components/Avatar';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
 
@@ -76,6 +82,7 @@ const RegisterScreen: React.FC<Props> = ({ navigation }) => {
         email: values.email,
         fullName: values.fullName,
         username: usernameLower,
+        photoBase64: selectedPhoto || null,
         createdAt: createdAtValue,
         displayName: values.fullName || values.username,
       };
@@ -114,6 +121,21 @@ const RegisterScreen: React.FC<Props> = ({ navigation }) => {
     }
   };
 
+  const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
+  const handlePickPhoto = async () => {
+    const options: ImageLibraryOptions = {
+      mediaType: 'photo',
+      includeBase64: true,
+      maxWidth: 800,
+      maxHeight: 800,
+      quality: 0.8,
+    };
+    const res = await launchImageLibrary(options);
+    if (res.didCancel || !res.assets || res.assets.length === 0) return;
+    const base64 = res.assets[0].base64;
+    if (base64) setSelectedPhoto(base64);
+  };
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <KeyboardAvoidingView
@@ -125,13 +147,37 @@ const RegisterScreen: React.FC<Props> = ({ navigation }) => {
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.logoContainer}>
-            <Text style={styles.logoText}>Z</Text>
+            <Image
+              source={require('@assets/logo/logo_app.png')}
+              style={{ width: 100, height: 100, marginBottom: 0 }}
+              resizeMode="contain"
+            />
           </View>
 
           <Text style={styles.title}>Ruang GenZ</Text>
           <Text style={styles.subtitle}>
             Join Ruang GenZ and start your global conversation journey!
           </Text>
+
+          <View style={{ alignItems: 'center', marginBottom: 12 }}>
+            <TouchableOpacity onPress={handlePickPhoto}>
+              <Avatar size={100} fullName="" photoBase64={selectedPhoto} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={handlePickPhoto}
+              style={{ marginTop: 12 }}
+            >
+              <Text
+                style={{
+                  color: COLORS.primary,
+                  fontWeight: '600',
+                  fontSize: 14,
+                }}
+              >
+                {selectedPhoto ? 'Change Photo' : 'Tap to Add Photo (optional)'}
+              </Text>
+            </TouchableOpacity>
+          </View>
 
           <Formik
             initialValues={{
@@ -238,19 +284,15 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   logoContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: COLORS.primary,
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'center',
-    marginBottom: 32,
-    shadowColor: COLORS.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 5,
-    elevation: 10,
+    marginBottom: 8,
+    elevation: 0,
   },
   logoText: {
     color: COLORS.white,

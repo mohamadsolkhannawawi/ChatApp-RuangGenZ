@@ -12,6 +12,7 @@ import auth from '@react-native-firebase/auth';
 import Icon from 'react-native-vector-icons/Ionicons';
 
 import ChatScreen from '@screens/ChatScreen';
+import ProfileScreen from '@screens/ProfileScreen';
 import ChatHeader from '@components/ChatHeader';
 import { COLORS } from '@constants/colors';
 import StyledAlert from '@components/StyledAlert';
@@ -41,7 +42,7 @@ const MainNavigator = () => {
         <Stack.Screen
           name="Chat"
           component={ChatScreen}
-          options={{
+          options={({ navigation }) => ({
             headerTitle: () => <ChatHeader />,
             headerTitleAlign: 'left',
             headerRight: () => (
@@ -58,11 +59,7 @@ const MainNavigator = () => {
                 <MenuOptions
                   customStyles={{ optionsContainer: styles.menuOptions }}
                 >
-                  <MenuOption
-                    onSelect={() =>
-                      Alert.alert('Fitur', 'Fitur Ubah Profile belum tersedia.')
-                    }
-                  >
+                  <MenuOption onSelect={() => navigation.navigate('Profile')}>
                     <View style={styles.menuOption}>
                       <Icon
                         name="person-outline"
@@ -95,7 +92,13 @@ const MainNavigator = () => {
                 </MenuOptions>
               </Menu>
             ),
-          }}
+          })}
+        />
+
+        <Stack.Screen
+          name="Profile"
+          component={ProfileScreen}
+          options={{ title: 'Profile' }}
         />
       </Stack.Navigator>
 

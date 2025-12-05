@@ -8,9 +8,13 @@ import {
   TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
+  Image,
 } from 'react-native';
 import { Formik } from 'formik';
-import auth from '@react-native-firebase/auth';
+import auth, {
+  getAuth,
+  sendPasswordResetEmail,
+} from '@react-native-firebase/auth';
 import firestore from '@react-native-firebase/firestore';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -22,6 +26,8 @@ import { useAuth } from '@context/AuthContext';
 
 import CustomInput from '@components/CustomInput';
 import StyledButton from '@components/StyledButton';
+import StyledAlert from '@components/StyledAlert';
+import ResetPasswordModal from '@components/ResetPasswordModal';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
@@ -84,6 +90,50 @@ const LoginScreen: React.FC<Props> = ({ navigation }) => {
     }
   };
 
+  const [forgotVisible, setForgotVisible] = React.useState(false);
+  const [forgotEmail, setForgotEmail] = React.useState('');
+  const [alertState, setAlertState] = React.useState<{
+    visible: boolean;
+    title: string;
+    message: string;
+  }>({ visible: false, title: '', message: '' });
+
+  const handleSendReset = async (emailParam?: string) => {
+    const emailToSend = ((emailParam ?? forgotEmail) || '').trim();
+    if (!emailToSend) {
+      setAlertState({
+        visible: true,
+        title: 'Error',
+        message: 'Please enter a valid email address.',
+      });
+      return;
+    }
+    try {
+      const authInstance = getAuth();
+      await sendPasswordResetEmail(authInstance, emailToSend);
+      setForgotVisible(false);
+      setForgotEmail('');
+      setAlertState({
+        visible: true,
+        title: 'Success',
+        message: 'Password reset email sent. Check your inbox and spam folder.',
+      });
+    } catch (err: any) {
+      console.error('[LoginScreen] Password reset error:', err);
+      let errorMsg = err.message || 'Failed to send reset email.';
+      if (err.code === 'auth/user-not-found') {
+        errorMsg = 'No account found with this email address.';
+      } else if (err.code === 'auth/invalid-email') {
+        errorMsg = 'Invalid email address. Please check and try again.';
+      }
+      setAlertState({
+        visible: true,
+        title: 'Error',
+        message: errorMsg,
+      });
+    }
+  };
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <KeyboardAvoidingView
@@ -95,12 +145,17 @@ const LoginScreen: React.FC<Props> = ({ navigation }) => {
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.logoContainer}>
-            <Text style={styles.logoText}>Z</Text>
+            <Image
+              source={require('@assets/logo/logo_app.png')}
+              style={{ width: 100, height: 100 }}
+              resizeMode="contain"
+            />
           </View>
 
           <Text style={styles.title}>Ruang GenZ</Text>
           <Text style={styles.subtitle}>
-            Welcome back to Ruang GenZ! Let's continue the fun!
+            Welcome back to Ruang GenZ!
+            {'\n'} Let's continue the fun!
           </Text>
 
           <Formik
@@ -139,11 +194,7 @@ const LoginScreen: React.FC<Props> = ({ navigation }) => {
                   touched={touched.password}
                   secureTextEntry
                 />
-                <TouchableOpacity
-                  onPress={() =>
-                    Alert.alert('Fitur', 'Fitur Lupa Password belum dibuat.')
-                  }
-                >
+                <TouchableOpacity onPress={() => setForgotVisible(true)}>
                   <Text style={styles.forgotText}>Forgot Password?</Text>
                 </TouchableOpacity>
 
@@ -155,6 +206,26 @@ const LoginScreen: React.FC<Props> = ({ navigation }) => {
               </View>
             )}
           </Formik>
+
+          <ResetPasswordModal
+            visible={forgotVisible}
+            initialEmail={forgotEmail}
+            onSend={handleSendReset}
+            onClose={() => setForgotVisible(false)}
+          />
+
+          <StyledAlert
+            isVisible={alertState.visible}
+            title={alertState.title}
+            message={alertState.message}
+            confirmText="OK"
+            onClose={() =>
+              setAlertState({ visible: false, title: '', message: '' })
+            }
+            onConfirm={() =>
+              setAlertState({ visible: false, title: '', message: '' })
+            }
+          />
 
           <Text style={styles.orText}>or</Text>
 
@@ -181,19 +252,15 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   logoContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: COLORS.primary,
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'center',
-    marginBottom: 32,
-    shadowColor: COLORS.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 5,
-    elevation: 10,
+    marginBottom: 8,
+    elevation: 0,
   },
   logoText: {
     color: COLORS.white,
