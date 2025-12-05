@@ -5,4 +5,5 @@ export type AuthStackParamList = {
 
 export type MainStackParamList = {
   Chat: undefined;
+  Profile: undefined;
 };

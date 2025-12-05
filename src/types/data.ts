@@ -3,6 +3,7 @@ export type UserData = {
   email: string;
   displayName: string;
   username: string;
+  photoBase64?: string | null;
 };
 
 export type FirestoreMessageType = {
