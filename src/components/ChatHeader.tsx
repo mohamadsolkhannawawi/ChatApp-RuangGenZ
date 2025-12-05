@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, Image } from 'react-native';
 import { useAuth } from '@context/AuthContext';
 import { COLORS } from '@constants/colors';
 
@@ -12,7 +12,11 @@ const ChatHeader: React.FC = () => {
   return (
     <View style={styles.container}>
       <View style={styles.logoContainer}>
-        <Text style={styles.logoText}>Z</Text>
+        <Image
+          source={require('@assets/logo/logo_app.png')}
+          style={{ width: 40, height: 40 }}
+          resizeMode="contain"
+        />
       </View>
       <View style={styles.titleContainer}>
         <Text style={styles.title}>Ruang GenZ</Text>
@@ -31,10 +35,10 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: COLORS.primary,
+    backgroundColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 5,
+    elevation: 0,
   },
   logoText: {
     color: COLORS.white,

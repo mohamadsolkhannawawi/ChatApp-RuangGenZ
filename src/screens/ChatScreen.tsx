@@ -24,6 +24,7 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import ChatInputBar from '@components/ChatInputBar';
 import ChatMessage from '@components/ChatMessage';
 import DateSeparator from '@components/DateSeparator';
+import ImageViewer from '@components/ImageViewer';
 
 import { ClientMessageType, UserData, FirestoreMessageType } from '@types/data';
 import { isSameDay, formatDateSeparator } from '@utils/date';
@@ -38,6 +39,8 @@ const ChatScreen: React.FC = () => {
   const [uploading, setUploading] = useState(false);
   const [pendingImage, setPendingImage] = useState<string | null>(null);
   const [isKeyboardVisible, setKeyboardVisible] = useState(false);
+  const [imageViewerVisible, setImageViewerVisible] = useState(false);
+  const [imageToView, setImageToView] = useState<string | null>(null);
 
   useEffect(() => {
     const keyboardDidShowListener = Keyboard.addListener(
@@ -197,6 +200,7 @@ const ChatScreen: React.FC = () => {
           displayName: userData?.displayName ?? 'Anonim',
           email: userData?.email ?? '',
           username: userData?.username ?? 'no_username',
+          photoBase64: (userData as any)?.photoBase64 || null,
         },
         createdAt: createdAtValue as any,
         readBy: [userUid],
@@ -251,8 +255,9 @@ const ChatScreen: React.FC = () => {
     ({ item, index }: { item: ClientMessageType; index: number }) => {
       let showDateSeparator = false;
       const nextMessage = messages[index + 1];
-      if (!nextMessage) showDateSeparator = true;
-      else if (!isSameDay(item.createdAt, nextMessage.createdAt)) {
+      // For inverted FlatList, show separator only when crossing a day boundary.
+      // This ensures separator appears once per day between messages of different days.
+      if (nextMessage && !isSameDay(item.createdAt, nextMessage.createdAt)) {
         showDateSeparator = true;
       }
       return (
@@ -260,7 +265,14 @@ const ChatScreen: React.FC = () => {
           {showDateSeparator && (
             <DateSeparator text={formatDateSeparator(item.createdAt)} />
           )}
-          <ChatMessage item={item} currentUserId={(user as any).uid} />
+          <ChatMessage
+            item={item}
+            currentUserId={(user as any).uid}
+            onPressImage={(base64: string) => {
+              setImageToView(base64);
+              setImageViewerVisible(true);
+            }}
+          />
         </React.Fragment>
       );
     },
@@ -283,6 +295,7 @@ const ChatScreen: React.FC = () => {
           keyExtractor={item => item.id}
           renderItem={renderItem}
           contentContainerStyle={styles.list}
+          style={{ flex: 1 }}
           inverted
         />
 
@@ -307,6 +320,15 @@ const ChatScreen: React.FC = () => {
             </TouchableOpacity>
           </View>
         )}
+
+        <ImageViewer
+          visible={imageViewerVisible}
+          base64={imageToView}
+          onClose={() => {
+            setImageViewerVisible(false);
+            setImageToView(null);
+          }}
+        />
 
         <ChatInputBar
           message={message}
